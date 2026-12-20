@@ -840,6 +840,10 @@ public class LatinIME extends InputMethodService implements
         // In some cases the input connection has not been reset yet and we can't access it. In
         // this case we will need to call loadKeyboard() later, when it's accessible, so that we
         // can go into the correct mode, so we need to do some housekeeping here.
+        final boolean quickInitialPredictions = currentSettingsValues.mQuickPredictionInsert
+                && currentSettingsValues.mSuggestionsEnabled && currentSettingsValues.mBigramPredictionEnabled
+                && currentSettingsValues.mSpacingAndPunctuations.mCurrentLanguageHasSpaces
+                && !isImeSuppressedByHardwareKeyboard();
         boolean needToCallLoadKeyboardLater;
         if (!isImeSuppressedByHardwareKeyboard()) {
             // The app calling setText() has the effect of clearing the composing
@@ -858,7 +862,7 @@ public class LatinIME extends InputMethodService implements
                 // connected to it and that means we can't refresh the cache. In this case, schedule
                 // a refresh later.
                 // We try resetting the caches up to 5 times before giving up.
-                mHandler.postResetCaches(isDifferentTextField, 5 /* remainingTries */);
+                mHandler.postResetCaches(isDifferentTextField || quickInitialPredictions, 5 /* remainingTries */);
                 // mLastSelection{Start,End} are reset later in this method, no need to do it here
                 needToCallLoadKeyboardLater = true;
             } else {
@@ -900,7 +904,14 @@ public class LatinIME extends InputMethodService implements
         if (!mHandler.hasPendingResumeSuggestions()) {
             mHandler.cancelUpdateSuggestionStrip();
             setNeutralSuggestionStrip();
-            if (hasSuggestionStripView() && currentSettingsValues.mAutoShowToolbar && !tryShowClipboardSuggestion()) {
+            if (quickInitialPredictions && !needToCallLoadKeyboardLater
+                    && mInputLogic.mConnection.isCursorPositionKnown()
+                    && !mInputLogic.mConnection.hasSelection()
+                    && !mInputLogic.mConnection.isCursorTouchingWord(currentSettingsValues.mSpacingAndPunctuations, true)) {
+                // Unlike normal HeliBoard, quick prediction needs a candidate before the first key.
+                showSuggestionStrip();
+                mHandler.postUpdateSuggestionStrip(InputStyle.NONE);
+            } else if (hasSuggestionStripView() && currentSettingsValues.mAutoShowToolbar && !tryShowClipboardSuggestion()) {
                 mSuggestionStripView.setToolbarVisibility(true);
             }
         }
@@ -1349,6 +1360,11 @@ public class LatinIME extends InputMethodService implements
         // Cache the auto-correction in accessibility code so we can speak it if the user
         // touches a key that will insert it.
         AccessibilityUtils.Companion.getInstance().setAutoCorrection(suggestedWords);
+    }
+
+    @Override
+    public SuggestedWordInfo getQuickPredictionCandidate(SuggestedWords expected) {
+        return hasSuggestionStripView() ? mSuggestionStripView.getQuickPredictionCandidate(expected) : null;
     }
 
     @Override

@@ -283,6 +283,11 @@ public final class InputLogic {
     // interface
     public InputTransaction onPickSuggestionManually(SettingsValues settingsValues, SuggestedWordInfo suggestionInfo,
             CapsMode keyboardCapsMode, LatinIME.UIHandler handler) {
+        return onPickSuggestionManually(settingsValues, suggestionInfo, keyboardCapsMode, handler, false);
+    }
+
+    private InputTransaction onPickSuggestionManually(SettingsValues settingsValues, SuggestedWordInfo suggestionInfo,
+            CapsMode keyboardCapsMode, LatinIME.UIHandler handler, boolean quickPrediction) {
         if (isInlineEmojiSearchAction()) {
             deleteTextReplacedByEmoji();
         }
@@ -343,6 +348,12 @@ public final class InputLogic {
         }
 
         commitChosenWord(settingsValues, suggestion, suggestionInfo, LastComposedWord.COMMIT_TYPE_MANUAL_PICK, LastComposedWord.NOT_A_SEPARATOR);
+        if (quickPrediction) {
+            mConnection.commitCodePoint(Constants.CODE_SPACE);
+            cancelDoubleSpacePeriodCountdown();
+            mLastKeyTime = inputTransaction.getTimestamp();
+            mDeleteCount = 0;
+        }
         mConnection.endBatchEdit();
         // Don't allow cancellation of manual pick
         mLastComposedWord.deactivate();
@@ -352,17 +363,25 @@ public final class InputLogic {
         }
 
         // Space state must be updated before calling updateShiftState
-        if (settingsValues.mAutospaceAfterSuggestion)
+        if (quickPrediction)
+            mSpaceState = SpaceState.WEAK;
+        else if (settingsValues.mAutospaceAfterSuggestion)
             mSpaceState = SpaceState.PHANTOM;
         inputTransaction.requireShiftUpdate(InputTransaction.SHIFT_UPDATE_NOW);
         setInlineEmojiSearchAction(false);
 
         // If we're not showing the "Touch again to save", then update the suggestion strip.
         // That's going to be predictions (or punctuation suggestions), so INPUT_STYLE_NONE.
-        handler.postUpdateSuggestionStrip(InputStyle.NONE);
+        if (!quickPrediction) handler.postUpdateSuggestionStrip(InputStyle.NONE);
 
         StatsUtils.onPickSuggestionManually(mSuggestedWords, suggestionInfo, mDictionaryFacilitator);
         StatsUtils.onWordCommitSuggestionPickedManually(suggestionInfo.getWord(), mWordComposer.isBatchMode());
+        if (quickPrediction) {
+            // Never reuse a previous prediction while the next context is being computed.
+            mSuggestedWords = SuggestedWords.getEmptyInstance();
+            handler.cancelUpdateSuggestionStrip();
+            handler.postUpdateSuggestionStrip(InputStyle.NONE);
+        }
         return inputTransaction;
     }
 
@@ -479,6 +498,12 @@ public final class InputLogic {
             CapsMode keyboardCapsMode, LatinIME.UIHandler handler) {
         mJustRevertedACommit = false;
 
+        if (settingsValues.mQuickPredictionInsert && event.getCodePoint() == Constants.CODE_SPACE) {
+            final InputTransaction quick = tryQuickPredictionInsert(settingsValues, event,
+                    mSuggestionStripViewAccessor.getQuickPredictionCandidate(mSuggestedWords), keyboardCapsMode, handler);
+            if (quick != null) return quick;
+        }
+
         if (GestureDataGatheringKt.useBackgroundGathering && mConnection.hasSelection())
             BackgroundGatheringCache.INSTANCE.onEditSelection(mConnection.getSelectedText(0), mConnection.getTextBeforeCursor(40, 0), mConnection.getTextAfterCursor(40, 0));
         if (GestureDataGatheringKt.useBackgroundGathering && mWordComposer.isComposingWord() && mWordComposer.isCursorFrontOrMiddleOfComposingWord())
@@ -524,6 +549,54 @@ public final class InputLogic {
             mLastComposedWord.deactivate();
         mConnection.endBatchEdit();
         return inputTransaction;
+    }
+
+    /**
+     * Try the visible center suggestion on a software space press, using the same commit path
+     * as a suggestion-strip tap. Return null to let ordinary space handling continue.
+     */
+    @Nullable
+    public InputTransaction tryQuickPredictionInsert(SettingsValues settingsValues, Event event,
+            @Nullable SuggestedWordInfo candidate, CapsMode keyboardCapsMode, LatinIME.UIHandler handler) {
+        if (!settingsValues.mQuickPredictionInsert || !settingsValues.mSuggestionsEnabled
+                || !settingsValues.mSpacingAndPunctuations.mCurrentLanguageHasSpaces
+                || event.getCodePoint() != Constants.CODE_SPACE || event.isKeyRepeat()
+                || event.isFunctionalKeyEvent() || event.isConsumed() || event.isDead()
+                || event.isSuggestionStripPress() || event.getNextEvent() != null
+                || event.getX() == Constants.EXTERNAL_KEYBOARD_COORDINATE
+                || candidate == null || candidate.getWord().isEmpty()
+                || candidate.isKindOf(SuggestedWordInfo.KIND_APP_DEFINED)
+                || candidate.isKindOf(SuggestedWordInfo.KIND_HARDCODED)
+                || candidate.getWordToReplace() != null
+                || mSuggestedWords instanceof PunctuationSuggestions
+                || mSuggestedWords.isObsoleteSuggestions()
+                || !mSuggestedWords.contains(candidate)
+                || isInlineEmojiSearchAction() || mInputLogicHandler.isInBatchInput()
+                || !mConnection.isCursorPositionKnown() || mConnection.hasSelection()
+                || mWordComposer.isCursorFrontOrMiddleOfComposingWord()
+                || mConnection.isCursorFollowedByWordCharacter(settingsValues.mSpacingAndPunctuations)) {
+            return null;
+        }
+        if (mWordComposer.isComposingWord()) {
+            // A strip update may still be pending for the latest typed letter.
+            // Never replace a newer composition using suggestions for an older word.
+            if (mSuggestedWords.isPrediction() || mSuggestedWords.getInputStyle() == InputStyle.RECORRECTION
+                    || mSuggestedWords.getInputStyle() == InputStyle.UPDATE_BATCH
+                    || mSuggestedWords.getInputStyle() == InputStyle.APPLICATION_SPECIFIED
+                    || mSuggestedWords.getTypedWordInfo() == null
+                    || !mWordComposer.getTypedWord().equals(mSuggestedWords.getTypedWordInfo().getWord())) {
+                return null;
+            }
+        } else {
+            // Predictions must be current, and must not be joined to an already committed word.
+            if (!settingsValues.mBigramPredictionEnabled || !mSuggestedWords.isPrediction()
+                    || handler.hasPendingUpdateSuggestions() || handler.hasPendingResumeSuggestions()
+                    || (mSpaceState != SpaceState.PHANTOM
+                        && mConnection.isCursorTouchingWord(settingsValues.mSpacingAndPunctuations, false))) {
+                return null;
+            }
+        }
+        return onPickSuggestionManually(settingsValues, candidate, keyboardCapsMode, handler, true);
     }
 
     public void onStartBatchInput(SettingsValues settingsValues, KeyboardSwitcher keyboardSwitcher, LatinIME.UIHandler handler) {
@@ -1748,8 +1821,10 @@ public final class InputLogic {
         final SuggestedWords suggestedWords = holder.get(null,
                 Constants.GET_SUGGESTED_WORDS_TIMEOUT);
         if (suggestedWords != null) {
-            // Prefer clipboard suggestions (if available and setting is enabled) over beginning of sentence predictions.
+            // Quick prediction needs visible word candidates, not an external clipboard view.
+            // Otherwise retain the usual clipboard preference (including when there are no words).
             if (!(suggestedWords.getInputStyle() == InputStyle.BEGINNING_OF_SENTENCE_PREDICTION
+                    && (!settingsValues.mQuickPredictionInsert || suggestedWords.isEmpty())
                     && mLatinIME.tryShowClipboardSuggestion())) {
                 mSuggestionStripViewAccessor.setSuggestions(suggestedWords);
             }

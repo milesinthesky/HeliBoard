@@ -435,6 +435,11 @@ final class SuggestionStripLayoutHelper {
         return (int)(availableWidth * getSuggestionWeight(positionInStrip));
     }
 
+    // The view tag points to the exact suggestion rendered in the center slot.
+    TextView getCenterWordView() {
+        return mWordViews.get(mCenterPositionInStrip);
+    }
+
     private float getSuggestionWeight(final int positionInStrip) {
         if (positionInStrip == mCenterPositionInStrip) {
             return mCenterSuggestionWeight;

@@ -386,7 +386,12 @@ class Suggest(private val mDictionaryFacilitator: DictionaryFacilitator) {
         if (cachedResults != null) return cachedResults
         val newResults = mDictionaryFacilitator.getSuggestionResults(ComposedData(InputPointers(1),
             false, ""), ngramContext, keyboard, settingsValuesForSuggestion, SESSION_ID_TYPING, inputStyle)
-        nextWordSuggestionsCache[ngramContext] = newResults
+        // In quick prediction mode, a cached miss can hide the first usable candidate
+        // while dictionaries are still loading.
+        if (!Settings.getValues().mQuickPredictionInsert ||
+            (newResults.isNotEmpty() && !mDictionaryFacilitator.hasAtLeastOneUninitializedMainDictionary())) {
+            nextWordSuggestionsCache[ngramContext] = newResults
+        }
         return newResults
     }
 

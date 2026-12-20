@@ -26,6 +26,8 @@
     <string name="disable_personalized_dicts_message">Attention : la désactivation de ce paramètre effacera les données apprises.</string>
     <string name="add_to_personal_dictionary">Ajouter les mots au dictionnaire personnel</string>
     <string name="add_to_personal_dictionary_summary">Enregistre les mots appris dans le dictionnaire personnel de l\'appareil</string>
+    <string name="quick_prediction_insert">Insertion rapide des prédictions</string>
+    <string name="quick_prediction_insert_summary">La barre d’espace insère la suggestion du milieu suivie d’un espace, même avant de saisir le mot suivant. Active les prédictions du mot suivant et désactive le point par double espace. Sans suggestion utilisable, la barre d’espace fonctionne normalement.</string>
     <string name="use_double_space_period">"Point et espace"</string>
     <string name="use_double_space_period_summary">"Appuyez deux fois sur la barre d\'espace pour insérer un point et un espace"</string>
     <string name="auto_cap">"Majuscules automatique"</string>

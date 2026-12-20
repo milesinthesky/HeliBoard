@@ -106,6 +106,9 @@
     <string name="add_to_personal_dictionary">Add words to personal dictionary</string>
     <!-- Description for option to add learned words to system-wide user dictionary -->
     <string name="add_to_personal_dictionary_summary">Use device personal dictionary to store learned words</string>
+    <!-- Option name for inserting the middle suggestion with space -->
+    <string name="quick_prediction_insert">Quick prediction insert</string>
+    <string name="quick_prediction_insert_summary">Space inserts the middle suggestion followed by a space, even before typing the next word. Enables next-word predictions and disables double-space period. If no suitable suggestion is available, space works normally.</string>
     <!-- Option name for enabling or disabling the double-space period feature that lets double tap on spacebar insert a period followed by a space -->
     <string name="use_double_space_period">Double-space period</string>
     <!-- Description for option enabling or disabling the double-space period feature that lets double tap on spacebar insert a period followed by a space -->
