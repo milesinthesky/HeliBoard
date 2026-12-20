@@ -28,7 +28,10 @@ class App : Application() {
         val ctx: Context = this
         DebugFlags.init(this) // needed by several other inits, so do it first
 
-        val scope = CoroutineScope(Dispatchers.Default)
+        // Robolectric recreates the application between tests. Complete startup on its
+        // test thread so background initializers cannot outlive the sandbox or stall it.
+        // Real release/debug builds keep the original parallel startup.
+        val scope = CoroutineScope(if (BuildConfig.BUILD_TYPE == "runTests") Dispatchers.Unconfined else Dispatchers.Default)
         // other inits can be in parallel, except what depends on SubtypeSettings
         val jobs = listOf(
             scope.launch {
