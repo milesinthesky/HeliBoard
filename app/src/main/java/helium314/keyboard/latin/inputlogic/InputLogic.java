@@ -1821,8 +1821,10 @@ public final class InputLogic {
         final SuggestedWords suggestedWords = holder.get(null,
                 Constants.GET_SUGGESTED_WORDS_TIMEOUT);
         if (suggestedWords != null) {
-            // Prefer clipboard suggestions (if available and setting is enabled) over beginning of sentence predictions.
+            // Quick prediction needs visible word candidates, not an external clipboard view.
+            // Otherwise retain the usual clipboard preference (including when there are no words).
             if (!(suggestedWords.getInputStyle() == InputStyle.BEGINNING_OF_SENTENCE_PREDICTION
+                    && (!settingsValues.mQuickPredictionInsert || suggestedWords.isEmpty())
                     && mLatinIME.tryShowClipboardSuggestion())) {
                 mSuggestionStripViewAccessor.setSuggestions(suggestedWords);
             }

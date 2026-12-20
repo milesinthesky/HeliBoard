@@ -86,6 +86,15 @@ class Suggest(private val mDictionaryFacilitator: DictionaryFacilitator) {
         val trailingSingleQuotesCount = StringUtils.getTrailingSingleQuotesCount(typedWordString)
         val capsMode = getCapsModeForTyping(wordComposer, keyboard)
         val suggestionsContainer = ArrayList(suggestionResults)
+        // A fresh user-history dictionary may not have any beginning-of-sentence n-grams.
+        // Offer local starter words only in quick-prediction mode, only at sentence start,
+        // and only if the real dictionaries had no predictions. Never mix them into typing/correction.
+        val settings = Settings.getValues()
+        if (resultsArePredictions && typedWordString.isEmpty() && suggestionsContainer.isEmpty()
+            && ngramContext.isBeginningOfSentenceContext && settings.mQuickPredictionInsert
+            && settings.mSuggestionsEnabled && settings.mBigramPredictionEnabled) {
+            suggestionsContainer.addAll(quickPredictionStarterWords(mDictionaryFacilitator.mainLocale))
+        }
 
         // add suggestions for the "extended word" at cursor
         // using a different iterator that also includes digits and maybe more
@@ -386,11 +395,26 @@ class Suggest(private val mDictionaryFacilitator: DictionaryFacilitator) {
         if (cachedResults != null) return cachedResults
         val newResults = mDictionaryFacilitator.getSuggestionResults(ComposedData(InputPointers(1),
             false, ""), ngramContext, keyboard, settingsValuesForSuggestion, SESSION_ID_TYPING, inputStyle)
-        nextWordSuggestionsCache[ngramContext] = newResults
+        // Do not cache misses or partial results while the dictionaries load asynchronously.
+        if (newResults.isNotEmpty() && !mDictionaryFacilitator.hasAtLeastOneUninitializedMainDictionary()) {
+            nextWordSuggestionsCache[ngramContext] = newResults
+        }
         return newResults
     }
 
     companion object {
+        internal fun quickPredictionStarterWords(locale: Locale): List<SuggestedWordInfo> {
+            val words = when (locale.language) {
+                "fr" -> listOf("je", "c'est", "on")
+                "en" -> listOf("I", "the", "thanks")
+                else -> emptyList()
+            }
+            return words.mapIndexed { index, word ->
+                SuggestedWordInfo(word, "", words.size - index, SuggestedWordInfo.KIND_PREDICTION,
+                    Dictionary.DICTIONARY_HARDCODED, SuggestedWordInfo.NOT_AN_INDEX, SuggestedWordInfo.NOT_A_CONFIDENCE)
+            }
+        }
+
         private val TAG: String = Suggest::class.java.simpleName
 
         // Session id for {@link #getSuggestedWords(WordComposer,String,ProximityInfo,boolean,int)}.

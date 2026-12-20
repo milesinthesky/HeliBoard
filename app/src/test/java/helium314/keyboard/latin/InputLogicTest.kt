@@ -517,6 +517,22 @@ class InputLogicTest {
         handleMessages()
     }
 
+    @Test fun `quick prediction enables next-word lookup even with separate preference off`() {
+        enableQuickPrediction()
+        latinIME.prefs().edit { putBoolean(Settings.PREF_BIGRAM_PREDICTIONS, false) }
+        setText("")
+        assertTrue(settingsValues.mBigramPredictionEnabled)
+    }
+
+    @Test fun `quick prediction starter words are localized predictions`() {
+        val french = helium314.keyboard.latin.suggestions.Suggest.quickPredictionStarterWords(Locale.FRENCH)
+        val english = helium314.keyboard.latin.suggestions.Suggest.quickPredictionStarterWords(Locale.UK)
+        assertEquals(listOf("je", "c'est", "on"), french.map { it.word })
+        assertEquals(listOf("I", "the", "thanks"), english.map { it.word })
+        assertTrue((french + english).all { it.kind == SuggestedWordInfo.KIND_PREDICTION })
+        assertTrue(helium314.keyboard.latin.suggestions.Suggest.quickPredictionStarterWords(Locale.JAPANESE).isEmpty())
+    }
+
     @Test fun `quick prediction falls back to spaces when there is no candidate`() {
         enableQuickPrediction()
         assertTrue(settingsValues.mQuickPredictionInsert)
