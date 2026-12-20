@@ -2,6 +2,11 @@ name: Build debug APK
 
 on:
   workflow_dispatch:
+  push:
+    branches: [quick-prediction-insert-validation]
+
+permissions:
+  contents: read
 
 jobs:
   build:
@@ -14,22 +19,44 @@ jobs:
       - name: Set up JDK
         uses: actions/setup-java@v4
         with:
-          java-version: '17'
+          # Robolectric's configured API 36 runtime requires Java 21.
+          java-version: '21'
           distribution: 'temurin'
 
       - uses: gradle/actions/setup-gradle@v3
+        with:
+          cache-read-only: false
 
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew
 
-      - name: Build with Gradle
-        run: ./gradlew assembleDebug
+      - name: Build debug APK
+        run: ./gradlew :app:assembleDebug
+
+      - name: Check APK has no Internet permission
+        shell: bash
+        run: |
+          shopt -s nullglob
+          apks=(app/build/outputs/apk/debug/*-debug*.apk)
+          test "${#apks[@]}" -gt 0
+          for apk in "${apks[@]}"; do
+            permissions=$("$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer" manifest permissions "$apk")
+            printf '%s\n' "$permissions"
+            if grep -Fq android.permission.INTERNET <<< "$permissions"; then
+              echo "Unexpected Internet permission in $apk" >&2
+              exit 1
+            fi
+          done
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: HeliBoard-debug
           path: app/build/outputs/apk/debug/*-debug*.apk
+          if-no-files-found: error
+
+      - name: Run unit tests
+        run: ./gradlew :app:testRunTestsUnitTest
 
       - name: Archive reports for failed job
         uses: actions/upload-artifact@v4

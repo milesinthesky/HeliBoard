@@ -92,6 +92,9 @@ android {
         }
     }
 
+    // AGP 9 only creates unit tests for the tested build type by default.
+    testBuildType = "runTests"
+
     testOptions {
         unitTests {
             isIncludeAndroidResources = true
