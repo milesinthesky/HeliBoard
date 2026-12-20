@@ -3,6 +3,9 @@ name: Build Personal release APK
 on:
   push:
     branches: [personal-release]
+    # Workflow-only maintenance does not publish a new app version.
+    paths-ignore:
+      - '.github/workflows/**'
   workflow_dispatch:
 
 permissions:
@@ -133,6 +136,30 @@ jobs:
           name: HeliBoard-Personal-unsigned
           path: personal-release/
           if-no-files-found: error
+      - name: Archive reports for failed job
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-reports
+          path: |
+            */build/reports
+
+  sign:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+      - uses: actions/download-artifact@v4
+        with:
+          name: HeliBoard-Personal-unsigned
+          path: personal-release
+      - name: Verify source commit
+        shell: bash
+        run: test "$(sed -n '3p' personal-release/version.txt)" = "$GITHUB_SHA"
       - name: Sign release with persistent key
         env:
           HELIBOARD_KEYSTORE_BASE64: ${{ secrets.HELIBOARD_KEYSTORE_BASE64 }}
@@ -160,9 +187,15 @@ jobs:
             --out "$apk" "$RUNNER_TEMP/heliboard-aligned.apk"
           cert=$("$signer" verify --verbose --print-certs "$apk")
           printf '%s\n' "$cert"
-          actual=$(printf '%s\n' "$cert" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p' | tr '[:upper:]' '[:lower:]')
+          # apksigner prints different signer labels across Android build-tools versions.
+          grep -Fxq 'Number of signers: 1' <<< "$cert"
+          grep -Fxq 'Verified using v2 scheme (APK Signature Scheme v2): true' <<< "$cert"
+          actual=$(printf '%s\n' "$cert" | sed -nE 's/^(Signer #[0-9]+|V[0-9]+\.[0-9]+ Signer):? certificate SHA-256 digest: ([[:xdigit:]]{64})$/\2/p' | tr '[:upper:]' '[:lower:]' | sort -u)
           expected=$(printf '%s' "$HELIBOARD_CERT_SHA256" | tr -d '[:space:]:' | tr '[:upper:]' '[:lower:]')
-          [[ "$actual" =~ ^[0-9a-f]{64}$ && "$actual" == "$expected" ]]
+          if [[ ! "$actual" =~ ^[0-9a-f]{64}$ || "$actual" != "$expected" ]]; then
+            echo "Signing certificate fingerprint missing or does not match the pinned certificate." >&2
+            exit 1
+          fi
           cp personal-release/version.txt signed-release/version.txt
           (cd signed-release && sha256sum *.apk > SHA256SUMS)
       - name: Upload signed release APK
@@ -171,16 +204,9 @@ jobs:
           name: HeliBoard-Personal-signed
           path: signed-release/
           if-no-files-found: error
-      - name: Archive reports for failed job
-        if: failure()
-        uses: actions/upload-artifact@v4
-        with:
-          name: build-reports
-          path: |
-            */build/reports
 
   publish:
-    needs: build
+    needs: sign
     runs-on: ubuntu-latest
     permissions:
       contents: write

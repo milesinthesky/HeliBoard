@@ -1,0 +1,150 @@
+name: Recover verified Personal 1.0.0 APK
+
+on:
+  push:
+    branches: [personal-release]
+    paths:
+      - '.github/workflows/recover-personal-1.0.0.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: personal-release
+  cancel-in-progress: false
+
+env:
+  SOURCE_SHA: '13dfe5a98551d46f37fe770f9ccafd6184168190'
+  SOURCE_RUN_ID: '50692961818'
+  SOURCE_ARTIFACT_ID: '17392993968'
+  SOURCE_ARTIFACT_SHA256: '358ef14ecb53472b0bb4df3c5faaabf441e549842a7f83c77821b6cfc5d7597b'
+
+jobs:
+  recover:
+    # One-time recovery only. Never sign an untested build or a different commit.
+    if: github.ref == 'refs/heads/personal-release' && github.event.before == '13dfe5a98551d46f37fe770f9ccafd6184168190'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+      - name: Verify previously completed tests and APK build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$SOURCE_RUN_ID" | jq -e --arg sha "$SOURCE_SHA" '.head_sha == $sha and .head_branch == "personal-release" and .status == "completed"'
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$SOURCE_RUN_ID/jobs" | jq -e '
+            any(.jobs[]; .name == "test" and .conclusion == "success") and
+            any(.jobs[]; .name == "build" and
+              any(.steps[]; .name == "Build unsigned release APK" and .conclusion == "success") and
+              any(.steps[]; .name == "Verify the release package and permissions" and .conclusion == "success") and
+              any(.steps[]; .name == "Upload unsigned release artifact" and .conclusion == "success"))'
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$SOURCE_ARTIFACT_ID" | jq -e --arg sha "$SOURCE_SHA" --arg digest "sha256:$SOURCE_ARTIFACT_SHA256" --arg run "$SOURCE_RUN_ID" '
+            .name == "HeliBoard-Personal-unsigned" and .expired == false and .digest == $digest and .workflow_run.head_sha == $sha and (.workflow_run.id | tostring) == $run'
+      - name: Download and verify the exact tested unsigned APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          zip="$RUNNER_TEMP/verified-unsigned.zip"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$SOURCE_ARTIFACT_ID/zip" > "$zip"
+          printf '%s  %s\n' "$SOURCE_ARTIFACT_SHA256" "$zip" | sha256sum -c -
+          mkdir -p personal-release
+          unzip -q "$zip" -d personal-release
+          test "$(sed -n '3p' personal-release/version.txt)" = "$SOURCE_SHA"
+          test "$(sed -n '1p' personal-release/version.txt)" = "1.0.0"
+          test "$(sed -n '2p' personal-release/version.txt)" = "4302"
+          apk="personal-release/HeliBoard-Personal-unsigned.apk"
+          test -f "$apk"
+          analyzer="$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer"
+          test "$("$analyzer" manifest application-id "$apk")" = helium314.keyboard.personal
+          test "$("$analyzer" manifest debuggable "$apk")" = false
+          permissions=$("$analyzer" manifest permissions "$apk")
+          if grep -Fq android.permission.INTERNET <<< "$permissions"; then
+            echo "Unexpected Internet permission" >&2
+            exit 1
+          fi
+      - name: Sign release with persistent key
+        env:
+          HELIBOARD_KEYSTORE_BASE64: ${{ secrets.HELIBOARD_KEYSTORE_BASE64 }}
+          HELIBOARD_KEYSTORE_PASSWORD: ${{ secrets.HELIBOARD_KEYSTORE_PASSWORD }}
+          HELIBOARD_CERT_SHA256: ${{ secrets.HELIBOARD_CERT_SHA256 }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -z "$HELIBOARD_KEYSTORE_BASE64" || -z "$HELIBOARD_KEYSTORE_PASSWORD" || -z "$HELIBOARD_CERT_SHA256" ]]; then
+            echo "Configure the three HELIBOARD signing secrets before publishing."
+            exit 1
+          fi
+          umask 077
+          keyfile=$(mktemp "$RUNNER_TEMP/heliboard-key.XXXXXXXX.p12")
+          trap 'rm -f "$keyfile"' EXIT
+          printf '%s' "$HELIBOARD_KEYSTORE_BASE64" | base64 --decode > "$keyfile"
+          signer=$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)
+          test -x "$signer"
+          "${signer%/*}/zipalign" -P 16 -f 4 personal-release/HeliBoard-Personal-unsigned.apk "$RUNNER_TEMP/heliboard-aligned.apk"
+          version=$(head -n 1 personal-release/version.txt)
+          mkdir -p signed-release
+          apk="signed-release/HeliBoard-Personal-$version.apk"
+          "$signer" sign --ks "$keyfile" --ks-key-alias heliboard-personal \
+            --ks-pass env:HELIBOARD_KEYSTORE_PASSWORD --key-pass env:HELIBOARD_KEYSTORE_PASSWORD \
+            --out "$apk" "$RUNNER_TEMP/heliboard-aligned.apk"
+          cert=$("$signer" verify --verbose --print-certs "$apk")
+          printf '%s\n' "$cert"
+          # apksigner prints different signer labels across Android build-tools versions.
+          grep -Fxq 'Number of signers: 1' <<< "$cert"
+          grep -Fxq 'Verified using v2 scheme (APK Signature Scheme v2): true' <<< "$cert"
+          actual=$(printf '%s\n' "$cert" | sed -nE 's/^(Signer #[0-9]+|V[0-9]+\.[0-9]+ Signer):? certificate SHA-256 digest: ([[:xdigit:]]{64})$/\2/p' | tr '[:upper:]' '[:lower:]' | sort -u)
+          expected=$(printf '%s' "$HELIBOARD_CERT_SHA256" | tr -d '[:space:]:' | tr '[:upper:]' '[:lower:]')
+          if [[ ! "$actual" =~ ^[0-9a-f]{64}$ || "$actual" != "$expected" ]]; then
+            echo "Signing certificate fingerprint missing or does not match the pinned certificate." >&2
+            exit 1
+          fi
+          cp personal-release/version.txt signed-release/version.txt
+          (cd signed-release && sha256sum *.apk > SHA256SUMS)
+      - name: Upload signed release APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: HeliBoard-Personal-signed
+          path: signed-release/
+          if-no-files-found: error
+
+  publish:
+    needs: recover
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.SOURCE_SHA }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: HeliBoard-Personal-signed
+          path: signed-release
+      - name: Publish immutable release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          version=$(head -n 1 signed-release/version.txt)
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          test "$(sed -n '3p' signed-release/version.txt)" = "$SOURCE_SHA"
+          tag="personal-v$version"
+          if [[ -n "$(git ls-remote --tags origin "refs/tags/$tag")" ]]; then
+            echo "Tag $tag already exists; refusing to overwrite the published release."
+            exit 1
+          fi
+          (cd signed-release && sha256sum -c SHA256SUMS)
+          gh release create "$tag" --target "$SOURCE_SHA" --title "HeliBoard Personal $version" \
+            --notes "Signed personal fork of HeliBoard with quick prediction insertion. Offline APK; install subsequent Personal releases as updates. This is not an upstream HeliBoard release." \
+            "signed-release/HeliBoard-Personal-$version.apk" signed-release/SHA256SUMS
