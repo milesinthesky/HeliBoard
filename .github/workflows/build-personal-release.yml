@@ -24,10 +24,27 @@ jobs:
           java-version: '21'
           distribution: 'temurin'
       - uses: gradle/actions/setup-gradle@v3
+        with:
+          # This release branch is not the default branch. Persist Gradle downloads here too.
+          cache-read-only: false
       - name: Build unsigned release APK
+        shell: bash
         run: |
+          set -euo pipefail
           chmod +x gradlew
-          ./gradlew :app:assembleRelease
+          log="$RUNNER_TEMP/assemble-release.log"
+          for attempt in 1 2 3; do
+            if ./gradlew :app:assembleRelease 2>&1 | tee "$log"; then
+              exit 0
+            fi
+            # Retry only temporary Maven rate limiting, not source/build errors.
+            if [[ "$attempt" -eq 3 ]] || ! grep -Fq 'Received status code 429' "$log"; then
+              exit 1
+            fi
+            delay=$((attempt * 60))
+            echo "::warning::Maven rate limited this build; retrying in ${delay}s."
+            sleep "$delay"
+          done
       - name: Verify the release package and permissions
         shell: bash
         run: |
