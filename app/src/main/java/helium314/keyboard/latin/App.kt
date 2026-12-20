@@ -28,10 +28,25 @@ class App : Application() {
         val ctx: Context = this
         DebugFlags.init(this) // needed by several other inits, so do it first
 
-        // Robolectric recreates the application between tests. Complete startup on its
-        // test thread so background initializers cannot outlive the sandbox or stall it.
-        // Real release/debug builds keep the original parallel startup.
-        val scope = CoroutineScope(if (BuildConfig.BUILD_TYPE == "runTests") Dispatchers.Unconfined else Dispatchers.Default)
+        // Robolectric recreates the application between tests. Run initialization
+        // directly, without coroutine dispatch or a worker surviving the sandbox.
+        // Keep real Android startup and all functional test assertions unchanged.
+        if (BuildConfig.BUILD_TYPE == "runTests") {
+            SubtypeSettings.init(ctx)
+            RichInputMethodManager.init(ctx)
+            checkVersionUpgrade(ctx)
+            FoldableUtils.init(ctx)
+            Settings.init(ctx)
+            if (BuildConfig.DEBUG) upgradeToolbarPrefs(prefs())
+            transferOldPinnedClips(ctx)
+            Defaults.initDynamicDefaults(ctx)
+            SupportedEmojis.load(this)
+            ExpandableDictionaryUtils.initUpToDateDicts(this)
+            LayoutUtilsCustom.removeMissingLayouts(this)
+            return
+        }
+
+        val scope = CoroutineScope(Dispatchers.Default)
         // other inits can be in parallel, except what depends on SubtypeSettings
         val jobs = listOf(
             scope.launch {

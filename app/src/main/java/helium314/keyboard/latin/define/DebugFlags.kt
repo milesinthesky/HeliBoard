@@ -27,7 +27,10 @@ object DebugFlags {
 
     fun init(context: Context) {
         DEBUG_ENABLED = context.prefs().getBoolean(DebugSettings.PREF_DEBUG_MODE, Defaults.PREF_DEBUG_MODE)
-        CrashReportExceptionHandler(context.applicationContext).install()
+        // Unit tests must let the runner report the original exception. Installing
+        // an Android process-wide handler can retain a disposed Robolectric sandbox.
+        if (BuildConfig.BUILD_TYPE != "runTests")
+            CrashReportExceptionHandler(context.applicationContext).install()
     }
 }
 
