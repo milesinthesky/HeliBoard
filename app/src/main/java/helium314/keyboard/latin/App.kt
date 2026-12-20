@@ -27,6 +27,8 @@ class App : Application() {
         app = this
         val ctx: Context = this
         DebugFlags.init(this) // needed by several other inits, so do it first
+        // Subtype defaults consult Settings.isTablet(): initialize its context first.
+        Settings.init(ctx)
 
         // Robolectric recreates the application between tests. Run initialization
         // directly, without coroutine dispatch or a worker surviving the sandbox.
@@ -36,7 +38,6 @@ class App : Application() {
             RichInputMethodManager.init(ctx)
             checkVersionUpgrade(ctx)
             FoldableUtils.init(ctx)
-            Settings.init(ctx)
             if (BuildConfig.DEBUG) upgradeToolbarPrefs(prefs())
             transferOldPinnedClips(ctx)
             Defaults.initDynamicDefaults(ctx)
@@ -55,7 +56,6 @@ class App : Application() {
                 checkVersionUpgrade(ctx)
             },
             scope.launch { FoldableUtils.init(ctx) },
-            scope.launch { Settings.init(ctx) },
             // upgrade toolbar on every debug apk start because we may work on adding a new toolbar key
             scope.launch { if (BuildConfig.DEBUG) upgradeToolbarPrefs(prefs()) },
             scope.launch { transferOldPinnedClips(ctx) }, // todo: remove in a few months, maybe end 2026
