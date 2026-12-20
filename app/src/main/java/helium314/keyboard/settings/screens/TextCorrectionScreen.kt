@@ -70,7 +70,9 @@ fun TextCorrectionScreen(
         if (autocorrectEnabled) Settings.PREF_BACKSPACE_REVERTS_AUTOCORRECT else null,
         Settings.PREF_AUTO_CAP,
         R.string.settings_category_space,
-        Settings.PREF_KEY_USE_DOUBLE_SPACE_PERIOD,
+        Settings.PREF_QUICK_PREDICTION_INSERT,
+        if (!prefs.getBoolean(Settings.PREF_QUICK_PREDICTION_INSERT, Defaults.PREF_QUICK_PREDICTION_INSERT))
+            Settings.PREF_KEY_USE_DOUBLE_SPACE_PERIOD else null,
         Settings.PREF_AUTOSPACE_AFTER_PUNCTUATION,
         Settings.PREF_AUTOSPACE_AFTER_SUGGESTION,
         if (gestureEnabled) Settings.PREF_AUTOSPACE_BEFORE_GESTURE_TYPING else null,
@@ -159,6 +161,11 @@ fun createCorrectionSettings(context: Context) = listOf(
         R.string.auto_cap, R.string.auto_cap_summary
     ) {
         SwitchPreference(it, Defaults.PREF_AUTO_CAP)
+    },
+    Setting(context, Settings.PREF_QUICK_PREDICTION_INSERT,
+        R.string.quick_prediction_insert, R.string.quick_prediction_insert_summary
+    ) {
+        SwitchPreference(it, Defaults.PREF_QUICK_PREDICTION_INSERT)
     },
     Setting(context, Settings.PREF_KEY_USE_DOUBLE_SPACE_PERIOD,
         R.string.use_double_space_period, R.string.use_double_space_period_summary

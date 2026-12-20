@@ -1352,6 +1352,11 @@ public class LatinIME extends InputMethodService implements
     }
 
     @Override
+    public SuggestedWordInfo getQuickPredictionCandidate(SuggestedWords expected) {
+        return hasSuggestionStripView() ? mSuggestionStripView.getQuickPredictionCandidate(expected) : null;
+    }
+
+    @Override
     public void showSuggestionStrip() {
         if (hasSuggestionStripView()) {
             mSuggestionStripView.setToolbarVisibility(false);

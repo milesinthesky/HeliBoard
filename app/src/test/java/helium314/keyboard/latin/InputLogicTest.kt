@@ -46,6 +46,10 @@ import kotlin.streams.asSequence
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 @RunWith(RobolectricTestRunner::class)
 @Config(shadows = [
@@ -481,6 +485,94 @@ class InputLogicTest {
         assertEquals("15:50-17", text)
         assertEquals("", composingText)
     }
+
+    @Test fun `quick prediction commits composition and successive predictions with spaces`() {
+        enableQuickPrediction()
+        chainInput("hel")
+        val typed = SuggestedWordInfo("hel", "", 0, SuggestedWordInfo.KIND_TYPED, dict, 0, 0)
+        val center = SuggestedWordInfo("hello", "", 0, SuggestedWordInfo.KIND_COMPLETION, dict, 0, 0)
+        inputLogic.setSuggestedWords(SuggestedWords(listOf(typed, center), null, typed, false,
+            false, false, InputStyle.TYPING, 0))
+
+        assertNotNull(quickSpace(center))
+        assertEquals("hello ", text)
+        assertFalse(composer.isComposingWord)
+        assertEquals(SpaceState.WEAK, spaceState)
+        checkConnectionConsistency()
+        handleMessages()
+
+        val next = prediction("world")
+        assertNotNull(quickSpace(next))
+        assertEquals("hello world ", text)
+        assertEquals(SpaceState.WEAK, spaceState)
+        checkConnectionConsistency()
+        handleMessages()
+
+        val third = prediction("today")
+        assertNotNull(quickSpace(third))
+        assertEquals("hello world today ", text)
+        checkConnectionConsistency()
+        // The selected prediction cannot be used again until the strip supplies a new result.
+        assertNull(quickSpace(third))
+        handleMessages()
+    }
+
+    @Test fun `quick prediction falls back to spaces when there is no candidate`() {
+        enableQuickPrediction()
+        assertTrue(settingsValues.mQuickPredictionInsert)
+        assertFalse(settingsValues.mUseDoubleSpacePeriod)
+        chainInput("hi")
+        input(' ')
+        input(' ')
+        assertEquals("hi  ", text)
+    }
+
+    @Test fun `quick prediction is opt in and disabled in sensitive fields`() {
+        assertFalse(settingsValues.mQuickPredictionInsert)
+        assertNull(quickSpace(prediction("hello")))
+        enableQuickPrediction()
+        setInputType(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD)
+        assertFalse(settingsValues.mQuickPredictionInsert)
+        assertNull(quickSpace(prediction("hello")))
+        setInputType(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS)
+        assertFalse(settingsValues.mQuickPredictionInsert)
+        assertNull(quickSpace(prediction("hello")))
+    }
+
+    @Test fun `quick prediction rejects outdated composition and selected text`() {
+        enableQuickPrediction()
+        chainInput("abc")
+        val oldTyped = SuggestedWordInfo("ab", "", 0, SuggestedWordInfo.KIND_TYPED, dict, 0, 0)
+        val center = SuggestedWordInfo("about", "", 0, SuggestedWordInfo.KIND_COMPLETION, dict, 0, 0)
+        inputLogic.setSuggestedWords(SuggestedWords(listOf(oldTyped, center), null, oldTyped,
+            false, false, false, InputStyle.TYPING, 0))
+        assertNull(quickSpace(center))
+        assertEquals("abc", text)
+        setText("foo bar")
+        setCursorPosition(0, 3)
+        assertNull(quickSpace(prediction("hello")))
+        assertEquals("foo bar", text)
+    }
+
+    private fun enableQuickPrediction() {
+        latinIME.prefs().edit {
+            putBoolean(Settings.PREF_QUICK_PREDICTION_INSERT, true)
+            putBoolean(Settings.PREF_SHOW_SUGGESTIONS, true)
+            putBoolean(Settings.PREF_BIGRAM_PREDICTIONS, true)
+        }
+        setInputType(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE)
+    }
+
+    private fun prediction(word: String): SuggestedWordInfo {
+        val info = SuggestedWordInfo(word, "", 0, SuggestedWordInfo.KIND_PREDICTION, dict, 0, 0)
+        inputLogic.setSuggestedWords(SuggestedWords(listOf(info), null, null, false, false, false,
+            InputStyle.PREDICTION, 0))
+        return info
+    }
+
+    private fun quickSpace(candidate: SuggestedWordInfo) = inputLogic.tryQuickPredictionInsert(
+        settingsValues, Event.createSoftwareKeypressEvent(Constants.CODE_SPACE, 0, 10, 10, false),
+        candidate, KeyboardSwitcher.getInstance().keyboardCapsMode, latinIME.mHandler)
 
     @Test fun `autospace after selecting a suggestion`() {
         pickSuggestion("this")

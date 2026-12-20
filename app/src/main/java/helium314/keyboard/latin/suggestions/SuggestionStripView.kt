@@ -205,6 +205,16 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
 
     val isShowingMoreSuggestionPanel get() = moreSuggestionsView.isShowingInParent
 
+    /** Return the actual center suggestion, not an assumed index in the dictionary results. */
+    fun getQuickPredictionCandidate(expected: SuggestedWords): SuggestedWordInfo? {
+        if (suggestedWords !== expected || !suggestionsStrip.isShown || isExternalSuggestionVisible
+            || isShowingMoreSuggestionPanel || suggestedWords is PunctuationSuggestions) return null
+        val center = layoutHelper.centerWordView
+        if (center.parent !== suggestionsStrip || !center.isShown || center.text.isNullOrEmpty()) return null
+        val index = center.tag as? Int ?: return null
+        return if (index in 0 until suggestedWords.size) suggestedWords.getInfo(index) else null
+    }
+
     /** A connection back to the input method. */
     fun setListener(newListener: Listener, inputView: View) {
         listener = newListener
