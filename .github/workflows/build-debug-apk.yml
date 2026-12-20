@@ -29,8 +29,8 @@ jobs:
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew
 
-      - name: Run unit tests and build APK
-        run: ./gradlew testRunTestsUnitTest assembleDebug
+      - name: Build debug APK
+        run: ./gradlew :app:assembleDebug
 
       - name: Check APK has no Internet permission
         shell: bash
@@ -52,6 +52,10 @@ jobs:
         with:
           name: HeliBoard-debug
           path: app/build/outputs/apk/debug/*-debug*.apk
+          if-no-files-found: error
+
+      - name: Run unit tests
+        run: ./gradlew :app:testRunTestsUnitTest
 
       - name: Archive reports for failed job
         uses: actions/upload-artifact@v4
