@@ -21,6 +21,7 @@ import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodSubtype
 import android.widget.HorizontalScrollView
 import android.widget.Toast
+import androidx.core.view.doOnNextLayout
 import androidx.core.view.isGone
 import androidx.core.view.isVisible
 import helium314.keyboard.event.Event
@@ -573,6 +574,10 @@ class KeyboardSwitcher private constructor() {
                 latinIME.currentInputEditorInfo, latinIME.mKeyboardActionListener
             )
             inputView.emojiPalettesView.isGone = false
+            // Secondary panels are inflated lazily, after the initial window-inset dispatch.
+            // Reapply insets once visible so navigation-bar padding isn't lost on mode switches.
+            inputView.root.requestApplyInsets()
+            inputView.emojiPalettesView.doOnNextLayout { inputView.root.requestApplyInsets() }
         }
 
         override fun setClipboardKeyboard() {
@@ -594,6 +599,10 @@ class KeyboardSwitcher private constructor() {
                 latinIME.currentInputEditorInfo, latinIME.mKeyboardActionListener
             )
             inputView.clipboardHistoryView.isGone = false
+            // Secondary panels are inflated lazily, after the initial window-inset dispatch.
+            // Reapply insets once visible so navigation-bar padding isn't lost on mode switches.
+            inputView.root.requestApplyInsets()
+            inputView.clipboardHistoryView.doOnNextLayout { inputView.root.requestApplyInsets() }
         }
 
         override fun setNumpadKeyboard() {
