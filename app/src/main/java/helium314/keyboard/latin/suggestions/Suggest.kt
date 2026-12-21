@@ -88,13 +88,13 @@ class Suggest(private val mDictionaryFacilitator: DictionaryFacilitator) {
         val capsMode = getCapsModeForTyping(wordComposer, keyboard)
         val suggestionsContainer = ArrayList(suggestionResults)
         // A fresh user-history dictionary may not have any beginning-of-sentence n-grams.
-        // Offer local starter words only in quick-prediction mode, only at sentence start,
-        // and only if the real dictionaries had no predictions. Never mix them into typing/correction.
+        // Fill only empty sentence-start slots in quick-prediction mode. Keep the real
+        // dictionary results and their order; never add these words to typing/correction.
         val settings = Settings.getValues()
-        if (resultsArePredictions && typedWordString.isEmpty() && suggestionsContainer.isEmpty()
+        if (resultsArePredictions && typedWordString.isEmpty() && suggestionsContainer.size < 3
             && ngramContext.isBeginningOfSentenceContext && settings.mQuickPredictionInsert
             && settings.mSuggestionsEnabled && settings.mBigramPredictionEnabled) {
-            suggestionsContainer.addAll(quickPredictionStarterWords(mDictionaryFacilitator.mainLocale))
+            fillQuickPredictionStarterSlots(suggestionsContainer, mDictionaryFacilitator.mainLocale)
         }
 
         // add suggestions for the "extended word" at cursor
@@ -426,6 +426,14 @@ class Suggest(private val mDictionaryFacilitator: DictionaryFacilitator) {
     }
 
     companion object {
+        internal fun fillQuickPredictionStarterSlots(words: MutableList<SuggestedWordInfo>, locale: Locale) {
+            val seen = words.mapTo(hashSetOf()) { it.word.lowercase(locale) }
+            for (starter in quickPredictionStarterWords(locale)) {
+                if (words.size >= 3) break
+                if (seen.add(starter.word.lowercase(locale))) words.add(starter)
+            }
+        }
+
         internal fun quickPredictionStarterWords(locale: Locale): List<SuggestedWordInfo> {
             val words = when (locale.language) {
                 "fr" -> listOf("je", "c'est", "on")

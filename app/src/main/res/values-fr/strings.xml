@@ -560,12 +560,6 @@ Nouveau dictionnaire:
     <string name="delete_swipe_letters">Lettres</string>
     <string name="delete_swipe_words">Mots</string>
     <string name="gesture_data_single_instance_per_word">Afficher uniquement une entrée par mot</string>
-    <string name="balanced_suggestion_strip">Centrer les suggestions</string>
-    <string name="balanced_suggestion_strip_summary">Équilibrer les espaces de chaque côté, même lorsque la barre d’outils est fermée.</string>
-    <string name="toolbar_arrow_up">Flèche vers le haut à l’ouverture</string>
-    <string name="toolbar_arrow_up_summary">Orienter la flèche vers le haut lorsque la barre d’outils est ouverte.</string>
-    <string name="bold_typed_word">Mot saisi en gras</string>
-    <string name="bold_typed_word_summary">Afficher en gras le mot valide saisi, sans changer la mise en évidence des corrections.</string>
     <string name="immediate_suggestion_space">Insérer immédiatement un espace après une suggestion</string>
     <string name="immediate_suggestion_space_summary">Ajouter un espace réel dès la sélection d’un mot, dans les champs de texte ordinaires et les langues utilisant des espaces.</string>
     <string name="incognito_apps">Applications en mode incognito</string>

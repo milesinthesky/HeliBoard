@@ -32,9 +32,12 @@ import androidx.core.view.doOnNextLayout
 import androidx.core.view.isVisible
 import helium314.keyboard.event.HapticEvent
 import helium314.keyboard.keyboard.KeyboardSwitcher
+import helium314.keyboard.keyboard.KeyboardTypeface
 import helium314.keyboard.keyboard.internal.KeyboardIconsSet
 import helium314.keyboard.keyboard.internal.keyboard_parser.floris.KeyCode
 import helium314.keyboard.latin.AudioAndHapticFeedbackManager
+import helium314.keyboard.latin.ClipboardHistoryManager
+import helium314.keyboard.latin.LatinIME
 import helium314.keyboard.latin.dictionary.Dictionary
 import helium314.keyboard.latin.R
 import helium314.keyboard.latin.common.ColorType
@@ -188,6 +191,9 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
 
     private lateinit var listener: Listener
     private var suggestedWords = SuggestedWords.emptyInstance
+    private var currentRtlLanguage = false
+    private var inlineClipboardView: TextView? = null
+    private val inlineClipboardExpiry = Runnable { refreshInlineClipboardSuggestion() }
     private var startIndexOfMoreSuggestions = 0
     private var isExternalSuggestionVisible = false // Required to disable the more suggestions if other suggestions are visible
     private val layoutHelper = SuggestionStripLayoutHelper(context, attrs, defStyle, wordViews, dividerViews, debugInfoViews)
@@ -232,6 +238,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
     }
 
     fun setRtl(isRtlLanguage: Boolean) {
+        currentRtlLanguage = isRtlLanguage
         val newLayoutDirection: Int
         if (!Settings.getValues().mVarToolbarDirection)
             newLayoutDirection = LAYOUT_DIRECTION_LOCALE
@@ -266,7 +273,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         val settings = Settings.getValues()
         val open = toolbarContainer.isVisible
         // The incognito icon is not an arrow and must never be rotated or mirrored.
-        val up = open && settings.mToolbarArrowUp && !settings.mIncognitoModeEnabled
+        val up = open && !settings.mIncognitoModeEnabled
         toolbarExpandKey.rotation = if (up) -90f else 0f
         toolbarExpandKey.scaleX = if (up || settings.mIncognitoModeEnabled) 1f
             else (if (open) -1f else 1f) * direction
@@ -280,7 +287,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
             toolbarExpandKey.measuredWidth + lp.marginStart + lp.marginEnd
         } else 0
         val pinnedWidth = if (pinnedKeys.isVisible) pinnedKeys.measuredWidth else 0
-        val balance = Settings.getValues().mBalancedSuggestionStrip && suggestionsStrip.isVisible &&
+        val balance = suggestionsStrip.isVisible &&
             maxOf(arrowWidth, pinnedWidth) * 2 < measuredWidth
         var changed = false
         fun resizeSpacer(spacer: View, size: Int) {
@@ -309,11 +316,64 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         clear()
         setRtl(isRtlLanguage)
         suggestedWords = suggestions
+        val ime = if (::listener.isInitialized) listener as? LatinIME else null
+        val clipboard = if (suggestions.inputStyle != helium314.keyboard.latin.InputStyle.APPLICATION_SPECIFIED &&
+            suggestions.inputStyle != helium314.keyboard.latin.InputStyle.UPDATE_BATCH)
+            ime?.let { it.clipboardHistoryManager.getInlineTextSuggestion(it.currentInputEditorInfo) }
+        else null
         startIndexOfMoreSuggestions = layoutHelper.layoutAndReturnStartIndexOfMoreSuggestions(
-            context, suggestedWords, suggestionsStrip, this
+            context, suggestedWords, suggestionsStrip, this, clipboard != null
         )
         isExternalSuggestionVisible = false
         updateKeys()
+        if (ime != null && clipboard != null) showInlineClipboardSuggestion(ime, clipboard)
+    }
+
+    // A clipboard action owns only the physical rightmost slot. The original word
+    // views, tags, center choice and SuggestedWords remain untouched.
+    private fun showInlineClipboardSuggestion(ime: LatinIME, clip: ClipboardHistoryManager.InlineTextSuggestion) {
+        if (!suggestionsStrip.isVisible) return
+        val displayed = wordViews.filter { it.parent === suggestionsStrip }
+        if (displayed.size < 2) return
+        val right = if (suggestionsStrip.layoutDirection == View.LAYOUT_DIRECTION_RTL) displayed.first() else displayed.last()
+        if (right === layoutHelper.centerWordView) return
+        val position = suggestionsStrip.indexOfChild(right)
+        val clipboardView = TextView(context, null, R.attr.suggestionWordStyle).apply {
+            gravity = Gravity.CENTER
+            setSingleLine(true)
+            ellipsize = TextUtils.TruncateAt.END
+            text = clip.preview
+            contentDescription = context.getString(R.string.paste)
+            val colors = Settings.getValues().mColors
+            colors.setBackground(this, ColorType.STRIP_BACKGROUND)
+            setTextColor(colors.get(ColorType.KEY_TEXT))
+            KeyboardTypeface.applyToTextView(this)
+            val icon = KeyboardIconsSet.instance.getNewDrawable(ToolbarKey.PASTE.name, context)
+            icon?.let {
+                val size = lineHeight
+                it.setBounds(0, 0, size, size)
+                colors.setColor(it, ColorType.CLIPBOARD_SUGGESTION_ICON)
+                setCompoundDrawablesRelative(it, null, null, null)
+            }
+            setOnClickListener {
+                if (ime.clipboardHistoryManager.pasteInlineTextSuggestion(clip.timestamp))
+                    AudioAndHapticFeedbackManager.getInstance().performHapticAndAudioFeedback(
+                        KeyCode.NOT_SPECIFIED, this, HapticEvent.KEY_PRESS)
+                refreshInlineClipboardSuggestion()
+            }
+        }
+        val params = right.layoutParams
+        suggestionsStrip.removeViewAt(position)
+        suggestionsStrip.addView(clipboardView, position, params)
+        inlineClipboardView = clipboardView
+        val delayMillis = (clip.timestamp + ClipboardHistoryManager.RECENT_TIME_MILLIS - System.currentTimeMillis() + 1)
+            .coerceAtLeast(1L)
+        postDelayed(inlineClipboardExpiry, delayMillis)
+    }
+
+    fun refreshInlineClipboardSuggestion() {
+        if (!isShown || isExternalSuggestionVisible || !::listener.isInitialized) return
+        setSuggestions(suggestedWords, currentRtlLanguage)
     }
 
     fun setExternalSuggestionView(view: View?, addCloseButton: Boolean) {
@@ -362,12 +422,21 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
     override fun onVisibilityChanged(view: View, visibility: Int) {
         super.onVisibilityChanged(view, visibility)
         // workaround for a bug with inline suggestions views that just keep showing up otherwise, https://github.com/HeliBorg/HeliBoard/pull/386
-        if (view === this)
+        if (view === this) {
             suggestionsStrip.visibility = if (visibility != VISIBLE) visibility
                 else if (Settings.getValues().mToolbarMode == ToolbarMode.TOOLBAR_KEYS) GONE else VISIBLE
+            if (visibility != VISIBLE) {
+                inlineClipboardView?.text = ""
+                removeCallbacks(inlineClipboardExpiry)
+            } else if (inlineClipboardView != null) {
+                post { refreshInlineClipboardSuggestion() }
+            }
+        }
     }
 
     override fun onDetachedFromWindow() {
+        removeCallbacks(inlineClipboardExpiry)
+        inlineClipboardView?.text = ""
         super.onDetachedFromWindow()
         dismissMoreSuggestionsPanel()
     }
@@ -547,6 +616,9 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
     }
 
     private fun clear() {
+        removeCallbacks(inlineClipboardExpiry)
+        inlineClipboardView?.text = ""
+        inlineClipboardView = null
         suggestionsStrip.removeAllViews()
         if (DEBUG_SUGGESTIONS) removeAllDebugInfoViews()
         suggestionsStrip.isVisible = Settings.getValues().mToolbarMode != ToolbarMode.TOOLBAR_KEYS

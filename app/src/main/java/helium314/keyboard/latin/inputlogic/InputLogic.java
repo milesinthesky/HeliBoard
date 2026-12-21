@@ -626,8 +626,24 @@ public final class InputLogic {
                     .isBeginningOfSentenceContext()
                 && SuggestedWordInfo.changesOnlyLowercaseToUppercase(mWordComposer.getTypedWord(),
                     candidate.getWord(), settingsValues.mLocale)) {
+            final SuggestedWordInfo nativeCorrection = settingsValues.mAutoCorrectEnabled
+                    ? mWordComposer.getAutoCorrectionOrNull() : null;
+            if (nativeCorrection == null || mWordComposer.getTypedWord().equals(nativeCorrection.getWord())) {
+                return null; // ordinary space commits the typed word
+            }
             return onPickSuggestionManually(settingsValues, mSuggestedWords.getTypedWordInfo(),
                     keyboardCapsMode, handler, true);
+        }
+        // If the displayed center is exactly HeliBoard's normal decision, use ordinary
+        // separator handling. This preserves its correction flash, undo-on-backspace,
+        // word history and separator bookkeeping. Only extra completions/next words
+        // need the manual suggestion path.
+        if (mWordComposer.isComposingWord()) {
+            final SuggestedWordInfo nativeCorrection = settingsValues.mAutoCorrectEnabled
+                    ? mWordComposer.getAutoCorrectionOrNull() : null;
+            final String nativeWord = nativeCorrection == null
+                    ? mWordComposer.getTypedWord() : nativeCorrection.getWord();
+            if (nativeWord.equals(candidate.getWord())) return null;
         }
         return onPickSuggestionManually(settingsValues, candidate, keyboardCapsMode, handler, true);
     }
@@ -1910,12 +1926,9 @@ public final class InputLogic {
             return;
         boolean wasAutoCapitalized = mWordComposer.wasAutoCapitalized() && !mWordComposer.isMostlyCaps();
         String word = StringUtilsKt.stripTrailingSeparatorsAndConnectors(suggestion, settingsValues.mSpacingAndPunctuations);
-        if (settingsValues.mIncognitoModeEnabled) {
-            // don't add to history, but still adjust confidences
-            // otherwise incognito input fields can be very annoying when the wrong language is active
-            mDictionaryFacilitator.adjustConfidences(word, wasAutoCapitalized);
-            return;
-        }
+        // Incognito typing may use existing dictionaries, but must not learn words or
+        // change multilingual confidence, even temporarily.
+        if (settingsValues.mIncognitoModeEnabled) return;
         if (mConnection.hasSlowInputConnection()) {
             // Since we don't unlearn when the user backspaces on a slow InputConnection,
             // turn off learning to guard against adding typos that the user later deletes.

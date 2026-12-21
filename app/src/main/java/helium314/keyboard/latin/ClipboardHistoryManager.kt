@@ -7,6 +7,7 @@ import android.content.ClipDescription
 import android.content.ClipboardManager
 import android.content.Context
 import android.net.Uri
+import android.os.Build
 import android.provider.OpenableColumns
 import android.text.InputType
 import android.text.TextUtils
@@ -33,6 +34,7 @@ import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.utils.InputTypeUtils
 import helium314.keyboard.latin.utils.Log
 import helium314.keyboard.latin.utils.ToolbarKey
+import helium314.keyboard.latin.utils.ToolbarMode
 import helium314.keyboard.latin.utils.prefs
 import kotlinx.coroutines.GlobalScope
 import kotlinx.coroutines.delay
@@ -46,6 +48,11 @@ class ClipboardHistoryManager(
     private var clipboardSuggestionView: View? = null
     private var clipboardDao: ClipboardDao? = null
     private var tempPrimaryClip = false
+    private var lastClipboardChange = System.currentTimeMillis()
+
+    // The preview contains no full payload; the actual current system clip is pasted
+    // using the existing clipboard key path only after the user taps the preview.
+    data class InlineTextSuggestion(val timestamp: Long, val preview: String)
 
     fun onCreate() {
         clipboardManager = latinIME.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
@@ -60,22 +67,68 @@ class ClipboardHistoryManager(
     }
 
     override fun onPrimaryClipChanged() {
-        // Make sure we read clipboard content only if history settings is set
-        if (latinIME.mSettings.current.mClipboardHistoryEnabled) {
-            fetchPrimaryClip()
-            dontShowCurrentSuggestion = false
-        }
+        if (tempPrimaryClip) return
+        lastClipboardChange = System.currentTimeMillis()
+        dismissedInlineTimestamp = null
+        dontShowCurrentSuggestion = false
+        // Suggestions need no clipboard history. Never persist clips from private
+        // editors, and never persist clips marked sensitive by Android.
+        if (latinIME.mSettings.current.mClipboardHistoryEnabled) fetchPrimaryClip()
+        latinIME.refreshInlineClipboardSuggestion()
     }
 
-    // todo for later
-    //  setting whether to store sensitive clip data?
-    //  care about other clip items than first?
+    private fun privateEditor(editorInfo: EditorInfo?): Boolean =
+        latinIME.mSettings.current.mIncognitoModeEnabled ||
+            (editorInfo != null && ((editorInfo.imeOptions and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING) != 0 ||
+                Settings.isIncognitoApp(latinIME.prefs(), editorInfo.packageName) ||
+                InputTypeUtils.isPasswordInputType(editorInfo.inputType)))
+
+    private fun clipTimestamp(clip: ClipData): Long =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && clip.description.timestamp > 0)
+            clip.description.timestamp
+        else lastClipboardChange
+
+    fun getInlineTextSuggestion(editorInfo: EditorInfo?): InlineTextSuggestion? {
+        val settings = latinIME.mSettings.current
+        if (!::clipboardManager.isInitialized || tempPrimaryClip || editorInfo == null ||
+            !settings.mSuggestClipboardContent || !settings.mSuggestionsEnabled ||
+            settings.mToolbarMode == ToolbarMode.TOOLBAR_KEYS ||
+            settings.mInputAttributes.mApplicationSpecifiedCompletionOn ||
+            (editorInfo.inputType and InputType.TYPE_MASK_CLASS) != InputType.TYPE_CLASS_TEXT ||
+            InputTypeUtils.isPasswordInputType(editorInfo.inputType)) return null
+        val clip = runCatching { clipboardManager.primaryClip }.getOrNull() ?: return null
+        if (clip.itemCount == 0 || !clip.description.hasMimeType("text/*")) return null
+        val timestamp = clipTimestamp(clip)
+        if (!isRecentClip(timestamp, System.currentTimeMillis()) || timestamp == dismissedInlineTimestamp)
+            return null
+        val content = clip.getItemAt(0).coerceToText(latinIME) ?: return null
+        if (content.isEmpty()) return null
+        val sensitive = privateEditor(editorInfo) || ClipboardManagerCompat.getClipSensitivity(clip.description) == true
+        val preview = if (sensitive) latinIME.getString(R.string.paste)
+            else content.take(80).toString().replace('\n', ' ').replace('\r', ' ').trim()
+                .ifEmpty { latinIME.getString(R.string.paste) }
+        return InlineTextSuggestion(timestamp, preview)
+    }
+
+    fun pasteInlineTextSuggestion(timestamp: Long): Boolean {
+        val current = getInlineTextSuggestion(latinIME.currentInputEditorInfo) ?: return false
+        if (current.timestamp != timestamp) return false
+        // Consume before pasting: a subsequent suggestion refresh must restore the right slot.
+        dismissedInlineTimestamp = timestamp
+        dontShowCurrentSuggestion = true
+        latinIME.onEvent(Event.createSoftwareKeypressEvent(KeyCode.CLIPBOARD_PASTE, 0,
+            Constants.NOT_A_COORDINATE, Constants.NOT_A_COORDINATE, false))
+        return true
+    }
+
     private fun fetchPrimaryClip() {
-        if (tempPrimaryClip) return // avoid updating history
+        if (tempPrimaryClip || latinIME.currentInputEditorInfo == null ||
+            privateEditor(latinIME.currentInputEditorInfo)) return
         val clipData = clipboardManager.primaryClip ?: return
         if (clipData.itemCount == 0) return
         val clipItem = clipData.getItemAt(0) ?: return
         val description = clipData.description ?: return
+        if (ClipboardManagerCompat.getClipSensitivity(description) == true) return
         val timeStamp = ClipboardManagerCompat.getClipTimestamp(clipData)
 
         if (description.hasMimeType("text/*")) {
@@ -193,8 +246,9 @@ class ClipboardHistoryManager(
         val hasText = clipData.description?.hasMimeType("text/*") == true
         val hasImage = clipData.description?.hasMimeType("image/*") == true && clipItem.uri != null
         if (!hasText && !hasImage) return null
-        val timeStamp = ClipboardManagerCompat.getClipTimestamp(clipData)
-        if (System.currentTimeMillis() - timeStamp > RECENT_TIME_MILLIS) return null
+        if (hasImage && (privateEditor(editorInfo) || ClipboardManagerCompat.getClipSensitivity(clipData.description) == true)) return null
+        val timeStamp = clipTimestamp(clipData)
+        if (!isRecentClip(timeStamp, System.currentTimeMillis()) || timeStamp == dismissedInlineTimestamp) return null
         val content = clipItem.coerceToText(latinIME)
 
         // create the view
@@ -209,12 +263,13 @@ class ClipboardHistoryManager(
             if (InputTypeUtils.isNumberInputType(inputType) && !content.isValidNumber()) return null
             val shortenedContent = content.take(200) // for display only
             KeyboardTypeface.applyToTextView(textView)
-            textView.text = (if (isClipSensitive(inputType)) "*".repeat(shortenedContent.length) else shortenedContent)
+            textView.text = if (privateEditor(editorInfo) || isClipSensitive(inputType))
+                latinIME.getString(R.string.paste) else shortenedContent
         }
         val onClickListener = View.OnClickListener {
+            dismissedInlineTimestamp = timeStamp
             dontShowCurrentSuggestion = true
-            if (hasText) latinIME.onTextInput(content.toString())
-            else latinIME.onEvent(Event.createSoftwareKeypressEvent(KeyCode.CLIPBOARD_PASTE, 0,
+            latinIME.onEvent(Event.createSoftwareKeypressEvent(KeyCode.CLIPBOARD_PASTE, 0,
                 Constants.NOT_A_COORDINATE, Constants.NOT_A_COORDINATE, false))
             AudioAndHapticFeedbackManager.getInstance().performHapticAndAudioFeedback(KeyCode.NOT_SPECIFIED, it, HapticEvent.KEY_PRESS)
             binding.root.isGone = true
@@ -255,6 +310,7 @@ class ClipboardHistoryManager(
     }
 
     private fun removeClipboardSuggestion() {
+        if (::clipboardManager.isInitialized) clipboardManager.primaryClip?.let { dismissedInlineTimestamp = clipTimestamp(it) }
         dontShowCurrentSuggestion = true
         val csv = clipboardSuggestionView ?: return
         if (csv.parent != null && !csv.isGone) {
@@ -270,8 +326,11 @@ class ClipboardHistoryManager(
 
         // avoid showing the current suggestion because it has been dismissed or pasted
         private var dontShowCurrentSuggestion: Boolean = false
+        private var dismissedInlineTimestamp: Long? = null
 
         const val RECENT_TIME_MILLIS = 3 * 60 * 1000L // 3 minutes (for clipboard suggestions)
+        internal fun isRecentClip(timestamp: Long, now: Long) =
+            now - timestamp in 0L until RECENT_TIME_MILLIS
 
         private fun maySaveFromUri(uri: Uri?, context: Context): Boolean {
             val maxSize = context.prefs().getInt(Settings.PREF_CLIPBOARD_FILES_SIZE_LIMIT, Defaults.PREF_CLIPBOARD_FILES_SIZE_LIMIT)

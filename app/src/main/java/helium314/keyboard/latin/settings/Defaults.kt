@@ -70,9 +70,6 @@ object Defaults {
     const val PREF_BACKSPACE_REVERTS_AUTOCORRECT = true
     const val PREF_AUTOCORRECT_CAPITALIZED_SUGGESTION = true
     const val PREF_CENTER_SUGGESTION_TEXT_TO_ENTER = false
-    const val PREF_BALANCED_SUGGESTION_STRIP = true
-    const val PREF_TOOLBAR_ARROW_UP = true
-    const val PREF_BOLD_TYPED_WORD = false
     const val PREF_IMMEDIATE_SUGGESTION_SPACE = false
     const val PREF_PRESERVE_TYPED_CASE = false
     const val PREF_SHOW_SUGGESTIONS = true

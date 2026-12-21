@@ -90,9 +90,7 @@ final class SuggestionStripLayoutHelper {
     private final int mSuggestionStripOptions;
     // These constants are the flag values of
     // {@link R.styleable#SuggestionStripView_suggestionStripOptions} attribute.
-    private static final int AUTO_CORRECT_BOLD = 0x01;
     private static final int AUTO_CORRECT_UNDERLINE = 0x02;
-    private static final int VALID_TYPED_WORD_BOLD = 0x04;
 
     public SuggestionStripLayoutHelper(final Context context, final AttributeSet attrs,
             final int defStyle, final ArrayList<TextView> wordViews,
@@ -185,7 +183,7 @@ final class SuggestionStripLayoutHelper {
     }
 
     static CharSequence getStyledSuggestedWord(SuggestedWords suggestedWords, int indexInSuggestedWords,
-            boolean isCenter, int options, boolean boldTypedWord) {
+            boolean isCenter, int options) {
         if (indexInSuggestedWords >= suggestedWords.size()) {
             return null;
         }
@@ -194,17 +192,13 @@ final class SuggestionStripLayoutHelper {
         // this is brittle
         boolean isAutoCorrection = suggestedWords.getWillAutoCorrect()
                 && indexInSuggestedWords == SuggestedWords.INDEX_OF_AUTO_CORRECTION;
-        boolean isTypedWordValid = suggestedWords.getTypedWordValid()
-                && indexInSuggestedWords == SuggestedWords.INDEX_OF_TYPED_WORD;
-        if (!isCenter && !isAutoCorrection && !isTypedWordValid) {
+        if (!isCenter && !isAutoCorrection) {
             return word;
         }
 
         Spannable spannedWord = new SpannableString(word);
         // Visual emphasis follows the displayed center slot even for predictions and completions.
-        if (isCenter || (isAutoCorrection && (options & AUTO_CORRECT_BOLD) != 0)
-                || (isTypedWordValid && boldTypedWord
-                        && (options & VALID_TYPED_WORD_BOLD) != 0)) {
+        if (isCenter) {
             addStyleSpan(spannedWord, BOLD_SPAN);
         }
         if (isAutoCorrection && (options & AUTO_CORRECT_UNDERLINE) != 0) {
@@ -222,7 +216,8 @@ final class SuggestionStripLayoutHelper {
      */
     private boolean usesTypedWordLayout(SuggestedWords suggestedWords) {
         final String language = Settings.getValues().mLocale.getLanguage();
-        return ("fr".equals(language) || "en".equals(language) || "ja".equals(language))
+        return ("ja".equals(language) || (Settings.getValues().mQuickPredictionInsert
+                && ("fr".equals(language) || "en".equals(language))))
                 && !suggestedWords.isPrediction() && suggestedWords.getTypedWordInfoOrNull() != null;
     }
 
@@ -360,23 +355,21 @@ final class SuggestionStripLayoutHelper {
      * @return the start index of more suggestions.
      */
     public int layoutAndReturnStartIndexOfMoreSuggestions(Context context, SuggestedWords suggestedWords,
-                                                          ViewGroup stripView, ViewGroup placerView) {
+                                                          ViewGroup stripView, ViewGroup placerView, boolean reserveClipboardSlot) {
         if (suggestedWords instanceof PunctuationSuggestions punc) {
             return layoutPunctuationsAndReturnStartIndexOfMoreSuggestions(punc, stripView);
         }
 
         final boolean typedWordLayout = usesTypedWordLayout(suggestedWords);
         final boolean centerAlternative = typedWordLayout &&
-                ("ja".equals(Settings.getValues().mLocale.getLanguage())
-                        || (Settings.getValues().mQuickPredictionInsert
-                            ? shouldCenterAlternative(suggestedWords) : suggestedWords.getWillAutoCorrect()));
+                ("ja".equals(Settings.getValues().mLocale.getLanguage()) || shouldCenterAlternative(suggestedWords));
         final int wordCountToShow = typedWordLayout ? suggestedWords.size() : suggestedWords.getWordCountToShow();
         final int startIndexOfMoreSuggestions = setupWordViewsAndReturnStartIndexOfMoreSuggestions(
                 suggestedWords, mSuggestionsCountInStrip, typedWordLayout, centerAlternative);
         final TextView centerWordView = mWordViews.get(mCenterPositionInStrip);
         final int stripWidth = stripView.getWidth();
         final int centerWidth = getSuggestionWidth(mCenterPositionInStrip, stripWidth);
-        if (!typedWordLayout && (wordCountToShow == 1 || getTextScaleX(centerWordView.getText(), centerWidth,
+        if (!reserveClipboardSlot && !typedWordLayout && (wordCountToShow == 1 || getTextScaleX(centerWordView.getText(), centerWidth,
                 centerWordView.getPaint()) < MIN_TEXT_XSCALE)) {
             // Layout only the most relevant suggested word at the center of the suggestion strip
             // by consolidating all slots in the strip.
@@ -527,8 +520,7 @@ final class SuggestionStripLayoutHelper {
             // {@link SuggestionStripView#onClick(View)}.
             wordView.setTag(indexInSuggestedWords);
             wordView.setText(getStyledSuggestedWord(suggestedWords, indexInSuggestedWords,
-                    positionInStrip == mCenterPositionInStrip, mSuggestionStripOptions,
-                    Settings.getValues().mBoldTypedWord));
+                    positionInStrip == mCenterPositionInStrip, mSuggestionStripOptions));
             wordView.setTextColor(getSuggestionTextColor(suggestedWords, indexInSuggestedWords));
             KeyboardTypeface.applyToTextView(wordView);
             if (SuggestionStripView.DEBUG_SUGGESTIONS) {

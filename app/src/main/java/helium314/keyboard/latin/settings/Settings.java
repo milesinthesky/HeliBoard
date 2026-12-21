@@ -84,9 +84,6 @@ public final class Settings implements SharedPreferences.OnSharedPreferenceChang
     public static final String PREF_BACKSPACE_REVERTS_AUTOCORRECT = "backspace_reverts_autocorrect";
     public static final String PREF_AUTOCORRECT_CAPITALIZED_SUGGESTION = "autocorrect_capitalized_suggestion";
     public static final String PREF_CENTER_SUGGESTION_TEXT_TO_ENTER = "center_suggestion_text_to_enter";
-    public static final String PREF_BALANCED_SUGGESTION_STRIP = "balanced_suggestion_strip";
-    public static final String PREF_TOOLBAR_ARROW_UP = "toolbar_arrow_up";
-    public static final String PREF_BOLD_TYPED_WORD = "bold_typed_word";
     public static final String PREF_IMMEDIATE_SUGGESTION_SPACE = "immediate_suggestion_space";
     public static final String PREF_PRESERVE_TYPED_CASE = "preserve_typed_case";
     public static final String PREF_SHOW_SUGGESTIONS = "show_suggestions";

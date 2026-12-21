@@ -599,11 +599,75 @@ class InputLogicTest {
         val alternative = SuggestedWordInfo("tests", "", 0, SuggestedWordInfo.KIND_COMPLETION, dict, 0, 0)
         inputLogic.setSuggestedWords(SuggestedWords(listOf(typed, alternative), null, typed, true,
             false, false, InputStyle.TYPING, 0))
-        assertNotNull(quickSpace(typed))
+        assertNull(quickSpace(typed)) // normal space path, not a manual pick
+        input(' ')
         assertEquals("test ", text)
         assertFalse(composer.isComposingWord)
         checkConnectionConsistency()
         handleMessages()
+    }
+
+    @Test fun `quick prediction delegates real autocorrection to native undo path`() {
+        enableQuickPrediction()
+        latinIME.prefs().edit {
+            putBoolean(Settings.PREF_AUTO_CORRECTION, true)
+            putBoolean(Settings.PREF_BACKSPACE_REVERTS_AUTOCORRECT, true)
+        }
+        setInputType(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_AUTO_CORRECT)
+        chainInput("hullo")
+        val typed = SuggestedWordInfo("hullo", "", 0, SuggestedWordInfo.KIND_TYPED, dict, 0, 0)
+        val center = SuggestedWordInfo("hello", "", 0, SuggestedWordInfo.KIND_CORRECTION, dict, 0, 0)
+        inputLogic.setSuggestedWords(SuggestedWords(listOf(typed, center), null, typed, false,
+            true, false, InputStyle.TYPING, 0))
+        assertNull(quickSpace(center))
+        input(' ')
+        assertEquals("hello ", text)
+        functionalKeyPress(KeyCode.DELETE)
+        assertEquals("hullo", text)
+    }
+
+    @Test fun `partial sentence predictions get a distinct third candidate`() {
+        val existing = listOf(
+            SuggestedWordInfo("Je", "", 0, SuggestedWordInfo.KIND_PREDICTION, dict, 0, 0),
+            SuggestedWordInfo("bonjour", "", 0, SuggestedWordInfo.KIND_PREDICTION, dict, 0, 0)
+        )
+        val words = existing.toMutableList()
+        helium314.keyboard.latin.suggestions.Suggest.fillQuickPredictionStarterSlots(words, Locale.FRENCH)
+        assertEquals(listOf("Je", "bonjour", "c'est"), words.map { it.word })
+        assertEquals(existing, words.take(2))
+    }
+
+    @Test fun `inline clipboard is transient with history disabled`() {
+        enableQuickPrediction()
+        latinIME.prefs().edit {
+            putBoolean(Settings.PREF_ENABLE_CLIPBOARD_HISTORY, false)
+            putBoolean(Settings.PREF_SUGGEST_CLIPBOARD_CONTENT, true)
+            putBoolean(Settings.PREF_SHOW_SUGGESTIONS, true)
+        }
+        setInputType(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE)
+        setText("")
+        val clipboard = latinIME.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+        val manager = latinIME.clipboardHistoryManager
+        try {
+            clipboard.setPrimaryClip(android.content.ClipData.newPlainText("test", "copied text"))
+            val preview = manager.getInlineTextSuggestion(latinIME.currentInputEditorInfo)
+            assertNotNull(preview)
+            assertEquals("copied text", preview.preview)
+            assertTrue(manager.pasteInlineTextSuggestion(preview.timestamp))
+            handleMessages()
+            assertEquals("copied text", text)
+            assertNull(manager.getInlineTextSuggestion(latinIME.currentInputEditorInfo))
+            assertFalse(manager.pasteInlineTextSuggestion(preview.timestamp))
+        } finally {
+            // Clear without writing any additional entry to HeliBoard history.
+            helium314.keyboard.compat.ClipboardManagerCompat.clearPrimaryClip(clipboard)
+        }
+    }
+
+    @Test fun `clipboard freshness is bounded at three minutes`() {
+        assertTrue(ClipboardHistoryManager.isRecentClip(1000L, 180999L))
+        assertFalse(ClipboardHistoryManager.isRecentClip(1000L, 181000L))
+        assertFalse(ClipboardHistoryManager.isRecentClip(1000L, 999L))
     }
 
     @Test fun `quick prediction enables next-word lookup even with separate preference off`() {
@@ -771,7 +835,8 @@ class InputLogicTest {
             val center = SuggestedWordInfo("Is", "", 0, SuggestedWordInfo.KIND_CORRECTION, dict, 0, 0)
             inputLogic.setSuggestedWords(SuggestedWords(listOf(typed, center), null, typed, true,
                 false, false, InputStyle.TYPING, 0))
-            assertNotNull(quickSpace(center))
+            assertNull(quickSpace(center))
+            input(' ')
             assertEquals("It is ", text)
             checkConnectionConsistency()
             handleMessages()

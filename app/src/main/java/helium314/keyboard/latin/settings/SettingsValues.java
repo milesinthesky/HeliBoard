@@ -108,9 +108,6 @@ public class SettingsValues {
     public final boolean mBigramPredictionEnabled;// Use bigrams to predict the next word when there is no input for it yet
     public final boolean mSuggestPunctuation;
     public final boolean mCenterSuggestionTextToEnter;
-    public final boolean mBalancedSuggestionStrip;
-    public final boolean mToolbarArrowUp;
-    public final boolean mBoldTypedWord;
     public final boolean mImmediateSuggestionSpace;
     public final boolean mPreserveTypedCase;
     public final boolean mGestureInputEnabled;
@@ -235,9 +232,6 @@ public class SettingsValues {
                 && (mInputAttributes.mInputTypeShouldAutoCorrect || prefs.getBoolean(Settings.PREF_MORE_AUTO_CORRECTION, Defaults.PREF_MORE_AUTO_CORRECTION))
                 && (mUrlDetectionEnabled || !InputTypeUtils.isUriOrEmailType(mInputAttributes.mInputType));
         mCenterSuggestionTextToEnter = prefs.getBoolean(Settings.PREF_CENTER_SUGGESTION_TEXT_TO_ENTER, Defaults.PREF_CENTER_SUGGESTION_TEXT_TO_ENTER);
-        mBalancedSuggestionStrip = prefs.getBoolean(Settings.PREF_BALANCED_SUGGESTION_STRIP, Defaults.PREF_BALANCED_SUGGESTION_STRIP);
-        mToolbarArrowUp = prefs.getBoolean(Settings.PREF_TOOLBAR_ARROW_UP, Defaults.PREF_TOOLBAR_ARROW_UP);
-        mBoldTypedWord = prefs.getBoolean(Settings.PREF_BOLD_TYPED_WORD, Defaults.PREF_BOLD_TYPED_WORD);
         mImmediateSuggestionSpace = prefs.getBoolean(Settings.PREF_IMMEDIATE_SUGGESTION_SPACE, Defaults.PREF_IMMEDIATE_SUGGESTION_SPACE);
         mPreserveTypedCase = prefs.getBoolean(Settings.PREF_PRESERVE_TYPED_CASE, Defaults.PREF_PRESERVE_TYPED_CASE);
         float autoCorrectConfidence = prefs.getFloat(Settings.PREF_AUTO_CORRECT_CONFIDENCE, Defaults.PREF_AUTO_CORRECT_CONFIDENCE);

@@ -1389,6 +1389,9 @@ public class LatinIME extends InputMethodService implements
      */
     public boolean tryShowClipboardSuggestion() {
         if (!hasSuggestionStripView()) return false;
+        // A text clip is rendered in the right slot, not as the old full-width external view.
+        // Leave image suggestions and fields with suggestions disabled on the native path.
+        if (mClipboardHistoryManager.getInlineTextSuggestion(getCurrentInputEditorInfo()) != null) return false;
         View clipboardView = mClipboardHistoryManager.getClipboardSuggestionView(getCurrentInputEditorInfo(), mSuggestionStripView);
         if (clipboardView != null) {
             mSuggestionStripView.setExternalSuggestionView(clipboardView, false);
@@ -1529,6 +1532,12 @@ public class LatinIME extends InputMethodService implements
     //  related to handling of hardware key events that we may want to implement in the future:
     //  boolean onKeyLongPress(final int keyCode, final KeyEvent event);
     //  boolean onKeyMultiple(final int keyCode, final int count, final KeyEvent event);
+
+    public void refreshInlineClipboardSuggestion() {
+        if (hasSuggestionStripView() && isInputViewShown()) {
+            mSuggestionStripView.refreshInlineClipboardSuggestion();
+        }
+    }
 
     public ClipboardHistoryManager getClipboardHistoryManager() {
         return mClipboardHistoryManager;

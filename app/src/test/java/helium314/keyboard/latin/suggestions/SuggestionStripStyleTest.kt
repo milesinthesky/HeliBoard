@@ -31,10 +31,10 @@ class SuggestionStripStyleTest {
         val completion = word("hello", SuggestedWordInfo.KIND_COMPLETION)
         val words = SuggestedWords(listOf(typed, completion), null, typed, true,
             false, false, InputStyle.TYPING, 0)
-        assertTrue(isBold(SuggestionStripLayoutHelper.getStyledSuggestedWord(words, 1, true, 0, false)))
-        assertFalse(isBold(SuggestionStripLayoutHelper.getStyledSuggestedWord(words, 0, false, 0, false)))
-        // The separate valid-typed-word preference still works when enabled.
-        assertTrue(isBold(SuggestionStripLayoutHelper.getStyledSuggestedWord(words, 0, false, 4, true)))
+        assertTrue(isBold(SuggestionStripLayoutHelper.getStyledSuggestedWord(words, 1, true, 0)))
+        assertFalse(isBold(SuggestionStripLayoutHelper.getStyledSuggestedWord(words, 0, false, 0)))
+        // A theme's former bold flags must not bold either side.
+        assertFalse(isBold(SuggestionStripLayoutHelper.getStyledSuggestedWord(words, 0, false, 4)))
         assertFalse(words.willAutoCorrect)
     }
 
@@ -42,8 +42,8 @@ class SuggestionStripStyleTest {
         val words = SuggestedWords(listOf(word("hello", SuggestedWordInfo.KIND_PREDICTION),
             word("world", SuggestedWordInfo.KIND_PREDICTION)), null, null, false,
             false, false, InputStyle.PREDICTION, 0)
-        assertTrue(isBold(SuggestionStripLayoutHelper.getStyledSuggestedWord(words, 0, true, 0, false)))
-        assertFalse(isBold(SuggestionStripLayoutHelper.getStyledSuggestedWord(words, 1, false, 0, false)))
+        assertTrue(isBold(SuggestionStripLayoutHelper.getStyledSuggestedWord(words, 0, true, 0)))
+        assertFalse(isBold(SuggestionStripLayoutHelper.getStyledSuggestedWord(words, 1, false, 0)))
     }
     private fun typingWords(typed: String, valid: Boolean, autoCorrect: Boolean,
                             vararg alternatives: Pair<String, Int>): SuggestedWords {
