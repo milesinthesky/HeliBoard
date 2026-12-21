@@ -7,3 +7,7 @@ Enable either or both Japanese (Romaji) and Japanese (Kana flick) under Language
 
 ## Validation
 Experimental only, until the Android build/tests and hands-on input tests pass. Verify the two independent language switches, kana conversion and backspace, kanji selection, flick directions, language switching, emoji/clipboard, and existing French/English prediction. Do not publish a stable release before verification.
+
+## Signed test APK
+
+The `next/1.1.0` workflow signs the APK only after unit tests and release-package checks pass. Download `HeliBoard-Personal-signed` from the successful Actions run, extract the APK, and keep a fresh backup before installing it over Personal 1.0.0. The package ID and pinned certificate must match; never uninstall the existing keyboard to bypass a signature mismatch. The Actions artifact is a test build, not a published GitHub release. Only `personal-release` can publish an official release.
