@@ -218,20 +218,27 @@ final class SuggestionStripLayoutHelper {
      * @return Non-negative integer of the position in the suggestion strip.
      *         Negative integer if the word of the index shouldn't be shown on the suggestion strip.
      */
-    private boolean showJapaneseTypedWord(SuggestedWords suggestedWords) {
-        return Settings.getValues().mLocale.getLanguage().equals("ja")
-                && suggestedWords.getTypedWordInfoOrNull() != null;
+    private boolean showTypedWordOnLeft(SuggestedWords suggestedWords) {
+        final String language = Settings.getValues().mLocale.getLanguage();
+        return ("fr".equals(language) || "en".equals(language) || "ja".equals(language))
+                && !suggestedWords.isPrediction() && suggestedWords.getTypedWordInfoOrNull() != null;
     }
 
-    private int getPositionInSuggestionStrip(int indexInSuggestedWords, SuggestedWords suggestedWords) {
+    // The suggestion engine may provide the typed text a second time (to allow overriding
+    // autocorrection, or to insert it on space). In these languages it already has its own slot.
+    static boolean isDuplicateTypedWord(SuggestedWords suggestedWords, int index) {
+        return index > SuggestedWords.INDEX_OF_TYPED_WORD
+                && suggestedWords.getWord(index).equals(suggestedWords.getWord(SuggestedWords.INDEX_OF_TYPED_WORD));
+    }
+
+    private int getPositionInSuggestionStrip(int indexInSuggestedWords, SuggestedWords suggestedWords,
+            boolean typedWordOnLeft, int displayedCount) {
         SettingsValues settingsValues = Settings.getValues();
-        final boolean japaneseTypedWord = showJapaneseTypedWord(suggestedWords);
-        boolean shouldOmitTypedWord = !japaneseTypedWord && shouldOmitTypedWord(suggestedWords.getInputStyle(),
+        boolean shouldOmitTypedWord = !typedWordOnLeft && shouldOmitTypedWord(suggestedWords.getInputStyle(),
                 settingsValues.mGestureFloatingPreviewTextEnabled, true);
-        // Japanese conversion is manual, but the first candidate still belongs in the
-        // center and the unconverted composition in the left slot.
-        return getPositionInSuggestionStrip(indexInSuggestedWords,
-                japaneseTypedWord || suggestedWords.getWillAutoCorrect(),
+        // This is a presentation choice only. It must not mark the center word as autocorrected.
+        return getPositionInSuggestionStrip(typedWordOnLeft ? displayedCount : indexInSuggestedWords,
+                typedWordOnLeft || suggestedWords.getWillAutoCorrect(),
                 shouldOmitTypedWord, mCenterPositionInStrip, mTypedWordPositionWhenAutocorrect);
     }
 
@@ -331,14 +338,14 @@ final class SuggestionStripLayoutHelper {
             return layoutPunctuationsAndReturnStartIndexOfMoreSuggestions(punc, stripView);
         }
 
-        final boolean japaneseTypedWord = showJapaneseTypedWord(suggestedWords);
-        final int wordCountToShow = japaneseTypedWord ? suggestedWords.size() : suggestedWords.getWordCountToShow();
+        final boolean typedWordOnLeft = showTypedWordOnLeft(suggestedWords);
+        final int wordCountToShow = typedWordOnLeft ? suggestedWords.size() : suggestedWords.getWordCountToShow();
         final int startIndexOfMoreSuggestions = setupWordViewsAndReturnStartIndexOfMoreSuggestions(
-                suggestedWords, mSuggestionsCountInStrip);
+                suggestedWords, mSuggestionsCountInStrip, typedWordOnLeft);
         final TextView centerWordView = mWordViews.get(mCenterPositionInStrip);
         final int stripWidth = stripView.getWidth();
         final int centerWidth = getSuggestionWidth(mCenterPositionInStrip, stripWidth);
-        if (!japaneseTypedWord && (wordCountToShow == 1 || getTextScaleX(centerWordView.getText(), centerWidth,
+        if (!typedWordOnLeft && (wordCountToShow == 1 || getTextScaleX(centerWordView.getText(), centerWidth,
                 centerWordView.getPaint()) < MIN_TEXT_XSCALE)) {
             // Layout only the most relevant suggested word at the center of the suggestion strip
             // by consolidating all slots in the strip.
@@ -355,7 +362,9 @@ final class SuggestionStripLayoutHelper {
         }
 
         final int countInStrip = mSuggestionsCountInStrip;
-        mMoreSuggestionsAvailable = (wordCountToShow > countInStrip);
+        mMoreSuggestionsAvailable = typedWordOnLeft
+                ? suggestedWords.size() > startIndexOfMoreSuggestions
+                : wordCountToShow > countInStrip;
         @SuppressWarnings("unused")
         int x = 0;
         for (int positionInStrip = 0; positionInStrip < countInStrip; positionInStrip++) {
@@ -389,7 +398,7 @@ final class SuggestionStripLayoutHelper {
      * increase towards the right for LTR scripts and the left for RTL scripts, starting with 0.
      * The position of the most important suggestion is in {@link #mCenterPositionInStrip}. This
      * usually doesn't match the index in <code>suggedtedWords</code> -- see
-     * {@link #getPositionInSuggestionStrip(int,SuggestedWords)}.
+     * {@link #getPositionInSuggestionStrip(int,SuggestedWords,boolean,int)}.
      *
      * @param positionInStrip the position in the suggestion strip.
      * @param width the maximum width for layout in pixels.
@@ -458,7 +467,8 @@ final class SuggestionStripLayoutHelper {
     }
 
     private int setupWordViewsAndReturnStartIndexOfMoreSuggestions(
-            final SuggestedWords suggestedWords, final int maxSuggestionInStrip) {
+            final SuggestedWords suggestedWords, final int maxSuggestionInStrip,
+            final boolean typedWordOnLeft) {
         // Clear all suggestions first
         for (int positionInStrip = 0; positionInStrip < maxSuggestionInStrip; ++positionInStrip) {
             final TextView wordView = mWordViews.get(positionInStrip);
@@ -473,8 +483,11 @@ final class SuggestionStripLayoutHelper {
         int indexInSuggestedWords;
         for (indexInSuggestedWords = 0; indexInSuggestedWords < suggestedWords.size()
                 && count < maxSuggestionInStrip; indexInSuggestedWords++) {
-            final int positionInStrip =
-                    getPositionInSuggestionStrip(indexInSuggestedWords, suggestedWords);
+            if (typedWordOnLeft && isDuplicateTypedWord(suggestedWords, indexInSuggestedWords)) {
+                continue;
+            }
+            final int positionInStrip = getPositionInSuggestionStrip(indexInSuggestedWords,
+                    suggestedWords, typedWordOnLeft, count);
             if (positionInStrip < 0) {
                 continue;
             }

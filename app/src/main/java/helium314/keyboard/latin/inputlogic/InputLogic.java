@@ -1222,6 +1222,20 @@ public final class InputLogic {
             resetEntireInputState(mConnection.getExpectedSelectionStart(),
                     mConnection.getExpectedSelectionEnd(), true /* clearSuggestionStrip */);
         }
+        // A space after French punctuation has already been inserted into the editor.
+        if (codePoint == Constants.CODE_SPACE
+                && inputTransaction.getSpaceState() == SpaceState.FRENCH_PUNCTUATION
+                && "fr".equals(settingsValues.mLocale.getLanguage())
+                && !mConnection.hasSelection()
+                && mConnection.getCodePointBeforeCursor() == Constants.CODE_SPACE) {
+            inputTransaction.requireShiftUpdate(InputTransaction.SHIFT_UPDATE_NOW);
+            return;
+        }
+
+        if (tryHandleFrenchPunctuation(event, inputTransaction, handler)) {
+            return;
+        }
+
         // isComposingWord() may have changed since we stored wasComposing
         if (mWordComposer.isComposingWord()) {
             if (settingsValues.mAutoCorrectEnabled && ! isInlineEmojiSearchAction()) {
@@ -1321,6 +1335,104 @@ public final class InputLogic {
         }
 
         inputTransaction.requireShiftUpdate(InputTransaction.SHIFT_UPDATE_NOW);
+    }
+
+    /**
+     * French prose punctuation: attach commas and full stops to the preceding word, keep
+     * a single space before ; : ! ?, and commit one trailing space immediately.
+     * This is intentionally limited to the active French locale and ordinary text fields.
+     */
+    private boolean tryHandleFrenchPunctuation(final Event event,
+            final InputTransaction transaction, final LatinIME.UIHandler handler) {
+        final SettingsValues settings = transaction.getSettingsValues();
+        final int codePoint = event.getCodePoint();
+        if (!"fr".equals(settings.mLocale.getLanguage())
+                || !settings.shouldInsertSpacesAutomatically()
+                || !settings.mInputAttributes.mIsGeneralTextInput
+                || settings.mInputAttributes.mIsPasswordField
+                || (settings.mInputAttributes.mInputType & InputType.TYPE_MASK_CLASS)
+                    != InputType.TYPE_CLASS_TEXT
+                || InputTypeUtils.isUriOrEmailType(settings.mInputAttributes.mInputType)
+                || event.getX() == Constants.EXTERNAL_KEYBOARD_COORDINATE
+                || !mConnection.isCursorPositionKnown() || mConnection.hasSelection()
+                || isInlineEmojiSearchAction()) {
+            return false;
+        }
+
+        final boolean spaceBefore = codePoint == ';' || codePoint == ':'
+                || codePoint == '!' || codePoint == '?' || codePoint == '‽';
+        final boolean closingQuote = codePoint == '"' && mConnection.isInsideDoubleQuoteOrAfterDigit();
+        final boolean attach = codePoint == ',' || codePoint == '.' || codePoint == '…'
+                || codePoint == ')' || codePoint == ']' || codePoint == '}' || closingQuote;
+        if (!spaceBefore && !attach) return false;
+
+        final CharSequence beforeText = mConnection.getTextBeforeCursor(64, 0);
+        final CharSequence afterText = mConnection.getTextAfterCursor(1, 0);
+        if (beforeText == null || afterText == null) return false;
+        final String before = beforeText.toString();
+        int wordEnd = before.length();
+        while (wordEnd > 0 && isFrenchHorizontalSpace(before.charAt(wordEnd - 1))) {
+            --wordEnd;
+        }
+        final int previous = wordEnd > 0 ? before.codePointBefore(wordEnd) : Constants.NOT_A_CODE;
+        // Don't erase leading indentation, or strip whitespace across a line break.
+        if (wordEnd == 0 || Character.isWhitespace(previous)) return false;
+
+        final boolean hasSpace = wordEnd < before.length();
+        if (!hasSpace) {
+            // Numbers, times, domain names already recognised as URLs, and email addresses
+            // are not prose punctuation. Don't turn 3,14 or 12:30 into separate words.
+            if (Character.isDigit(previous)
+                    && (codePoint == '.' || codePoint == ',' || codePoint == ':' || closingQuote))
+                return false;
+            if (mConnection.textBeforeCursorLooksLikeURL() || StringUtils.lastPartLooksLikeURL(before)
+                    || mConnection.wordBeforeCursorMayBeEmail()
+                    || textBeforeCursorMayBeUrlOrSimilar(settings, false)) return false;
+            int tokenStart = wordEnd;
+            while (tokenStart > 0 && !Character.isWhitespace(before.charAt(tokenStart - 1))) {
+                --tokenStart;
+            }
+            final String token = before.substring(tokenStart, wordEnd);
+            if (token.indexOf('@') >= 0) return false;
+            if (codePoint == ':' && (token.equalsIgnoreCase("http") || token.equalsIgnoreCase("https")
+                    || token.equalsIgnoreCase("ftp") || token.equalsIgnoreCase("mailto")
+                    || token.equalsIgnoreCase("file"))) return false;
+        }
+        // A colon at the start of a field or line remains available for inline emoji search.
+        // After a word, French punctuation takes priority.
+
+        final boolean cluster = isFrenchPunctuationCluster(previous) && isFrenchPunctuationCluster(codePoint);
+        final boolean afterOpening = previous == '(' || previous == '[' || previous == '{';
+        final boolean addBefore = spaceBefore && !cluster && !afterOpening;
+        // If a space or closing symbol already follows the cursor, don't insert another space.
+        final boolean addAfter = afterText.length() == 0 || Character.isLetterOrDigit(
+                Character.codePointAt(afterText, 0));
+        final String separator = (addBefore ? " " : "")
+                + StringUtils.newSingleCodePointString(codePoint) + (addAfter ? " " : "");
+
+        // Record the complete separator for the normal undo-autocorrection path.
+        if (mWordComposer.isComposingWord()) {
+            if (settings.mAutoCorrectEnabled) {
+                commitCurrentAutoCorrection(settings, separator, handler);
+                transaction.setDidAutoCorrect();
+            } else {
+                commitTyped(settings, separator);
+            }
+        }
+        if (hasSpace) mConnection.deleteTextBeforeCursor(before.length() - wordEnd);
+        mConnection.commitText(separator, 1);
+        mSpaceState = addAfter ? SpaceState.FRENCH_PUNCTUATION : SpaceState.NONE;
+        mSuggestionStripViewAccessor.setNeutralSuggestionStrip();
+        transaction.requireShiftUpdate(InputTransaction.SHIFT_UPDATE_NOW);
+        return true;
+    }
+
+    private static boolean isFrenchHorizontalSpace(int codePoint) {
+        return codePoint == ' ' || codePoint == 0x00A0 || codePoint == 0x202F;
+    }
+
+    private static boolean isFrenchPunctuationCluster(int codePoint) {
+        return codePoint == '.' || codePoint == '!' || codePoint == '?' || codePoint == '…' || codePoint == '‽';
     }
 
     /**
