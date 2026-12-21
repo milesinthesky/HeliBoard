@@ -126,6 +126,8 @@
     <string name="prefs_show_suggestions_summary">Display suggested words while typing</string>
     <!-- Option to override app flag to not show suggestions -->
     <string name="prefs_always_show_suggestions">Always show suggestions</string>
+    <string name="prefs_always_show_suggestions_apps">Always show suggestions in selected apps</string>
+    <string name="prefs_always_show_suggestions_apps_summary">Ignore requests to disable suggestions only in selected apps. Works even when the global setting is off.</string>
     <!-- Description for override app flag to not show suggestions -->
     <string name="prefs_always_show_suggestions_summary">Ignore other apps’ request to disable suggestions (may cause issues)</string>
     <!-- Option to not override the above flags for InputType.WEB_EDIT_TEXT -->

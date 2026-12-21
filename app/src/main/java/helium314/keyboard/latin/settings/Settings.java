@@ -88,6 +88,7 @@ public final class Settings implements SharedPreferences.OnSharedPreferenceChang
     public static final String PREF_PRESERVE_TYPED_CASE = "preserve_typed_case";
     public static final String PREF_SHOW_SUGGESTIONS = "show_suggestions";
     public static final String PREF_ALWAYS_SHOW_SUGGESTIONS = "always_show_suggestions";
+    public static final String PREF_ALWAYS_SHOW_SUGGESTIONS_APPS = "always_show_suggestions_apps";
     public static final String PREF_ALWAYS_SHOW_SUGGESTIONS_EXCEPT_WEB_TEXT = "always_show_suggestions_except_web_text";
     public static final String PREF_KEY_USE_PERSONALIZED_DICTS = "use_personalized_dicts";
     public static final String PREF_QUICK_PREDICTION_INSERT = "quick_prediction_insert";
@@ -349,6 +350,11 @@ public final class Settings implements SharedPreferences.OnSharedPreferenceChang
 
     public static int readDefaultGestureFastTypingCooldown(final Resources res) {
         return res.getInteger(R.integer.config_gesture_static_time_threshold_after_fast_typing);
+    }
+
+    public static boolean isAlwaysShowSuggestionsApp(final SharedPreferences prefs, final String packageName) {
+        return packageName != null
+                && prefs.getStringSet(PREF_ALWAYS_SHOW_SUGGESTIONS_APPS, java.util.Collections.emptySet()).contains(packageName);
     }
 
     public static boolean isIncognitoApp(final SharedPreferences prefs, final String packageName) {

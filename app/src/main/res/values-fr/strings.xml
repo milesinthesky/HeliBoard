@@ -37,6 +37,8 @@
     <string name="prefs_show_suggestions">"Suggestions de correction"</string>
     <string name="prefs_show_suggestions_summary">"Affiche les mots suggérés lors de la saisie"</string>
     <string name="prefs_always_show_suggestions">Toujours afficher les suggestions</string>
+    <string name="prefs_always_show_suggestions_apps">Toujours afficher les suggestions dans certaines applications</string>
+    <string name="prefs_always_show_suggestions_apps_summary">Ignorer les demandes de désactivation des suggestions uniquement dans les applications sélectionnées, même si le réglage global est désactivé.</string>
     <string name="prefs_always_show_suggestions_summary">Ignore les requêtes des autres applications qui désactivent les suggestions (peut entraîner des problèmes)</string>
     <string name="prefs_block_potentially_offensive_title">"Blocage des termes choquants"</string>
     <string name="prefs_block_potentially_offensive_summary">"Ne suggère pas de mots potentiellement offensants"</string>

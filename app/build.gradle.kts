@@ -13,7 +13,7 @@ android {
         applicationId = "helium314.keyboard"
         minSdk = 21
         targetSdk = 37
-        versionCode = 4311
+        versionCode = 4312
         versionName = "1.1.1"
         ndk {
             abiFilters.clear()

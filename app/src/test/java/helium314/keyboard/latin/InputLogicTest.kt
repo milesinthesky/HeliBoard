@@ -775,6 +775,87 @@ class InputLogicTest {
         }
     }
 
+    @Test fun `suggestion override can be limited to selected apps`() {
+        val selectedApp = "com.example.instagram"
+        enableQuickPrediction()
+        latinIME.prefs().edit {
+            putBoolean(Settings.PREF_ALWAYS_SHOW_SUGGESTIONS, false)
+            putBoolean(Settings.PREF_BIGRAM_PREDICTIONS, false)
+            putStringSet(Settings.PREF_ALWAYS_SHOW_SUGGESTIONS_APPS, setOf(selectedApp))
+        }
+        try {
+            ShadowInputMethodService.currentPackageName = "com.example.other"
+            setInputType(0x2ac001)
+            assertFalse(settingsValues.mSuggestionsEnabled)
+            assertFalse(settingsValues.mQuickPredictionInsert)
+            assertNull(quickSpace(prediction("hello")))
+
+            ShadowInputMethodService.currentPackageName = selectedApp
+            setText("")
+            assertTrue(settingsValues.mSuggestionsEnabled)
+            assertTrue(settingsValues.mQuickPredictionInsert)
+            assertTrue(settingsValues.mBigramPredictionEnabled)
+            assertNotNull(quickSpace(prediction("hello")))
+            assertEquals("hello ", text)
+            handleMessages()
+            checkConnectionConsistency()
+
+            ShadowInputMethodService.currentPackageName = "com.example.other"
+            setText("")
+            assertFalse(settingsValues.mSuggestionsEnabled)
+            assertFalse(settingsValues.mQuickPredictionInsert)
+
+            ShadowInputMethodService.currentPackageName = selectedApp
+            latinIME.prefs().edit { remove(Settings.PREF_ALWAYS_SHOW_SUGGESTIONS_APPS) }
+            setText("")
+            assertFalse(settingsValues.mSuggestionsEnabled)
+            assertFalse(settingsValues.mQuickPredictionInsert)
+        } finally {
+            ShadowInputMethodService.currentPackageName = null
+            latinIME.prefs().edit { remove(Settings.PREF_ALWAYS_SHOW_SUGGESTIONS_APPS) }
+        }
+    }
+
+    @Test fun `selected app override respects sensitive fields and incognito`() {
+        val selectedApp = "com.example.instagram"
+        enableQuickPrediction()
+        latinIME.prefs().edit {
+            putBoolean(Settings.PREF_ALWAYS_SHOW_SUGGESTIONS, false)
+            putBoolean(Settings.PREF_ALWAYS_SHOW_SUGGESTIONS_EXCEPT_WEB_TEXT, true)
+            putStringSet(Settings.PREF_ALWAYS_SHOW_SUGGESTIONS_APPS, setOf(selectedApp))
+            putStringSet(Settings.PREF_INCOGNITO_APPS, setOf(selectedApp))
+        }
+        try {
+            ShadowInputMethodService.currentPackageName = selectedApp
+            setInputType(0x2ac001)
+            assertTrue(settingsValues.mQuickPredictionInsert)
+            assertTrue(settingsValues.mIncognitoModeEnabled)
+            lastAddedWord = ""
+            assertNotNull(quickSpace(prediction("hello")))
+            handleMessages()
+            assertEquals("", lastAddedWord)
+
+            setText("")
+            for (type in listOf(
+                InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS,
+                InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS,
+                InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS,
+                InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_WEB_EDIT_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS,
+                InputType.TYPE_CLASS_NUMBER)) {
+                setInputType(type)
+                assertFalse(settingsValues.mSuggestionsEnabled)
+                assertFalse(settingsValues.mQuickPredictionInsert)
+                assertNull(quickSpace(prediction("hello")))
+            }
+        } finally {
+            ShadowInputMethodService.currentPackageName = null
+            latinIME.prefs().edit {
+                remove(Settings.PREF_ALWAYS_SHOW_SUGGESTIONS_APPS)
+                remove(Settings.PREF_INCOGNITO_APPS)
+            }
+        }
+    }
+
     @Test fun `quick prediction rejects outdated composition and selected text`() {
         enableQuickPrediction()
         chainInput("abc")

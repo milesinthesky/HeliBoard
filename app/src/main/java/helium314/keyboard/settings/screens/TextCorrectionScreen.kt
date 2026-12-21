@@ -92,7 +92,9 @@ fun TextCorrectionScreen(
         R.string.settings_category_suggestions,
         if (suggestionsVisible) Settings.PREF_SHOW_SUGGESTIONS else null,
         if (suggestionsEnabled) Settings.PREF_ALWAYS_SHOW_SUGGESTIONS else null,
-        if (suggestionsEnabled && prefs.getBoolean(Settings.PREF_ALWAYS_SHOW_SUGGESTIONS, Defaults.PREF_ALWAYS_SHOW_SUGGESTIONS))
+        if (suggestionsEnabled) Settings.PREF_ALWAYS_SHOW_SUGGESTIONS_APPS else null,
+        if (suggestionsEnabled && (prefs.getBoolean(Settings.PREF_ALWAYS_SHOW_SUGGESTIONS, Defaults.PREF_ALWAYS_SHOW_SUGGESTIONS)
+                || prefs.getStringSet(Settings.PREF_ALWAYS_SHOW_SUGGESTIONS_APPS, emptySet()).orEmpty().isNotEmpty()))
             Settings.PREF_ALWAYS_SHOW_SUGGESTIONS_EXCEPT_WEB_TEXT else null,
         if (suggestionsEnabled) Settings.PREF_CENTER_SUGGESTION_TEXT_TO_ENTER else null,
         if (suggestionsEnabled || autocorrectEnabled) Settings.PREF_PRESERVE_TYPED_CASE else null,
@@ -221,6 +223,11 @@ fun createCorrectionSettings(context: Context) = listOf(
     ) {
         SwitchPreference(it, Defaults.PREF_ALWAYS_SHOW_SUGGESTIONS)
     },
+    Setting(context, Settings.PREF_ALWAYS_SHOW_SUGGESTIONS_APPS,
+        R.string.prefs_always_show_suggestions_apps, R.string.prefs_always_show_suggestions_apps_summary
+    ) { setting ->
+        AppSelectionPreference(setting, R.string.prefs_always_show_suggestions_apps_summary)
+    },
     Setting(context, Settings.PREF_ALWAYS_SHOW_SUGGESTIONS_EXCEPT_WEB_TEXT,
         R.string.prefs_always_show_suggestions_except_web_text, R.string.prefs_always_show_suggestions_except_web_text_summary
     ) {
@@ -251,50 +258,7 @@ fun createCorrectionSettings(context: Context) = listOf(
     Setting(context, Settings.PREF_INCOGNITO_APPS,
         R.string.incognito_apps, R.string.incognito_apps_summary
     ) { setting ->
-        val prefs = LocalContext.current.prefs()
-        val packageManager = LocalContext.current.packageManager
-        var showDialog by rememberSaveable { mutableStateOf(false) }
-        Preference(
-            name = setting.title,
-            description = stringResource(R.string.incognito_apps_summary),
-            onClick = { showDialog = true },
-        ) { NextScreenIcon() }
-        if (showDialog) {
-            val selected = remember { prefs.getStringSet(setting.key, emptySet()).orEmpty().toList() }
-            val apps = remember {
-                AppsUtils.getPackagesWithNameAndIcon(packageManager).associateBy { it.first }.toMutableMap().apply {
-                    // Preserve old selections; try to load labels/icons for non-launchable apps.
-                    selected.filterNot { containsKey(it) }.forEach { pkg ->
-                        runCatching {
-                            val info = packageManager.getApplicationInfo(pkg, 0)
-                            put(pkg, Triple(pkg, info.loadLabel(packageManager).toString(), info.loadIcon(packageManager)))
-                        }
-                    }
-                }
-            }
-            // Retain unavailable packages so an existing exclusion can still be removed.
-            val packages = remember {
-                (apps.keys + selected).distinct().sortedBy { (apps[it]?.second ?: it).lowercase() }
-            }
-            val iconPx = with(LocalDensity.current) { 32.dp.roundToPx() }.coerceAtLeast(1)
-            val fallbackIcon = remember { packageManager.defaultActivityIcon }
-            MultiListPickerDialog(
-                onDismissRequest = { showDialog = false },
-                items = packages,
-                initialSelection = selected,
-                onConfirmed = {
-                    prefs.edit { putStringSet(setting.key, it.toSet()) }
-                    showDialog = false
-                },
-                title = { Text(setting.title) },
-                leadingContent = { pkg ->
-                    val icon = apps[pkg]?.third ?: fallbackIcon
-                    val bitmap = remember(icon, iconPx) { icon.toBitmap(iconPx, iconPx).asImageBitmap() }
-                    Image(bitmap, contentDescription = null, modifier = Modifier.size(32.dp))
-                },
-                getItemName = { pkg -> apps[pkg]?.second ?: pkg },
-            )
-        }
+        AppSelectionPreference(setting, R.string.incognito_apps_summary)
     },
     Setting(context, Settings.PREF_BIGRAM_PREDICTIONS,
         R.string.bigram_prediction, R.string.bigram_prediction_summary
@@ -364,6 +328,55 @@ fun createCorrectionSettings(context: Context) = listOf(
         SwitchPreference(it, Defaults.PREF_SPELLCHECK_SUGGEST)
     },
 )
+
+// Both app-specific policies use the same local package picker, with independent preference keys.
+@Composable
+private fun AppSelectionPreference(setting: Setting, summaryRes: Int) {
+    val prefs = LocalContext.current.prefs()
+    val packageManager = LocalContext.current.packageManager
+    var showDialog by rememberSaveable { mutableStateOf(false) }
+    Preference(
+        name = setting.title,
+        description = stringResource(summaryRes),
+        onClick = { showDialog = true },
+    ) { NextScreenIcon() }
+    if (showDialog) {
+        val selected = remember { prefs.getStringSet(setting.key, emptySet()).orEmpty().toList() }
+        val apps = remember {
+            AppsUtils.getPackagesWithNameAndIcon(packageManager).associateBy { it.first }.toMutableMap().apply {
+                // Preserve old selections; try to load labels/icons for non-launchable apps.
+                selected.filterNot { containsKey(it) }.forEach { pkg ->
+                    runCatching {
+                        val info = packageManager.getApplicationInfo(pkg, 0)
+                        put(pkg, Triple(pkg, info.loadLabel(packageManager).toString(), info.loadIcon(packageManager)))
+                    }
+                }
+            }
+        }
+        // Retain unavailable packages so an existing exclusion can still be removed.
+        val packages = remember {
+            (apps.keys + selected).distinct().sortedBy { (apps[it]?.second ?: it).lowercase() }
+        }
+        val iconPx = with(LocalDensity.current) { 32.dp.roundToPx() }.coerceAtLeast(1)
+        val fallbackIcon = remember { packageManager.defaultActivityIcon }
+        MultiListPickerDialog(
+            onDismissRequest = { showDialog = false },
+            items = packages,
+            initialSelection = selected,
+            onConfirmed = {
+                prefs.edit { putStringSet(setting.key, it.toSet()) }
+                showDialog = false
+            },
+            title = { Text(setting.title) },
+            leadingContent = { pkg ->
+                val icon = apps[pkg]?.third ?: fallbackIcon
+                val bitmap = remember(icon, iconPx) { icon.toBitmap(iconPx, iconPx).asImageBitmap() }
+                Image(bitmap, contentDescription = null, modifier = Modifier.size(32.dp))
+            },
+            getItemName = { pkg -> apps[pkg]?.second ?: pkg },
+        )
+    }
+}
 
 @Preview
 @Composable

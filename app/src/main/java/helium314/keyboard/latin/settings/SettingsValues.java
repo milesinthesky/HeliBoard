@@ -223,7 +223,9 @@ public class SettingsValues {
         // Use the same explicit override for displaying and accepting suggestions.
         // Some normal text editors (e.g. Instagram messages) set NO_SUGGESTIONS.
         mOverrideShowingSuggestions = mInputAttributes.mMayOverrideShowingSuggestions
-                && prefs.getBoolean(Settings.PREF_ALWAYS_SHOW_SUGGESTIONS, Defaults.PREF_ALWAYS_SHOW_SUGGESTIONS)
+                && (prefs.getBoolean(Settings.PREF_ALWAYS_SHOW_SUGGESTIONS, Defaults.PREF_ALWAYS_SHOW_SUGGESTIONS)
+                    || (inputAttributes.mIsGeneralTextInput && !inputAttributes.mApplicationSpecifiedCompletionOn
+                        && Settings.isAlwaysShowSuggestionsApp(prefs, inputAttributes.mTargetApplicationPackageName)))
                 && ((inputAttributes.mInputType & InputType.TYPE_MASK_VARIATION) != InputType.TYPE_TEXT_VARIATION_WEB_EDIT_TEXT
                   || !prefs.getBoolean(Settings.PREF_ALWAYS_SHOW_SUGGESTIONS_EXCEPT_WEB_TEXT, Defaults.PREF_ALWAYS_SHOW_SUGGESTIONS_EXCEPT_WEB_TEXT));
         mQuickPredictionInsert = prefs.getBoolean(Settings.PREF_QUICK_PREDICTION_INSERT, Defaults.PREF_QUICK_PREDICTION_INSERT)
