@@ -592,6 +592,20 @@ class InputLogicTest {
         handleMessages()
     }
 
+    @Test fun `quick prediction can commit the centered typed word unchanged`() {
+        enableQuickPrediction()
+        chainInput("test")
+        val typed = SuggestedWordInfo("test", "", 0, SuggestedWordInfo.KIND_TYPED, dict, 0, 0)
+        val alternative = SuggestedWordInfo("tests", "", 0, SuggestedWordInfo.KIND_COMPLETION, dict, 0, 0)
+        inputLogic.setSuggestedWords(SuggestedWords(listOf(typed, alternative), null, typed, true,
+            false, false, InputStyle.TYPING, 0))
+        assertNotNull(quickSpace(typed))
+        assertEquals("test ", text)
+        assertFalse(composer.isComposingWord)
+        checkConnectionConsistency()
+        handleMessages()
+    }
+
     @Test fun `quick prediction enables next-word lookup even with separate preference off`() {
         enableQuickPrediction()
         latinIME.prefs().edit { putBoolean(Settings.PREF_BIGRAM_PREDICTIONS, false) }

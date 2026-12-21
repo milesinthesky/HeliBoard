@@ -220,27 +220,52 @@ final class SuggestionStripLayoutHelper {
      * @return Non-negative integer of the position in the suggestion strip.
      *         Negative integer if the word of the index shouldn't be shown on the suggestion strip.
      */
-    private boolean showTypedWordOnLeft(SuggestedWords suggestedWords) {
+    private boolean usesTypedWordLayout(SuggestedWords suggestedWords) {
         final String language = Settings.getValues().mLocale.getLanguage();
         return ("fr".equals(language) || "en".equals(language) || "ja".equals(language))
                 && !suggestedWords.isPrediction() && suggestedWords.getTypedWordInfoOrNull() != null;
     }
 
     // The suggestion engine may provide the typed text a second time (to allow overriding
-    // autocorrection, or to insert it on space). In these languages it already has its own slot.
+    // autocorrection, or to insert it on space). Display the typed text only once.
     static boolean isDuplicateTypedWord(SuggestedWords suggestedWords, int index) {
         return index > SuggestedWords.INDEX_OF_TYPED_WORD
                 && suggestedWords.getWord(index).equals(suggestedWords.getWord(SuggestedWords.INDEX_OF_TYPED_WORD));
     }
 
+    /**
+     * With our FR/EN typing layout, the center is the word that space will accept.
+     * Do not turn the first remaining alternative into the default merely because the
+     * typed word was deduplicated. A valid complete word must not be extended to another
+     * word (e.g. test -> tests), even when the native engine flags that as autocorrection.
+     * Keep confident real corrections and useful completions of incomplete words.
+     */
+    static boolean shouldCenterAlternative(SuggestedWords words) {
+        if (words.getTypedWordInfoOrNull() == null || words.isObsoleteSuggestions()) return false;
+        final String typed = words.getWord(SuggestedWords.INDEX_OF_TYPED_WORD);
+        for (int i = SuggestedWords.INDEX_OF_AUTO_CORRECTION; i < words.size(); i++) {
+            if (isDuplicateTypedWord(words, i)) continue;
+            final SuggestedWordInfo candidate = words.getInfo(i);
+            final boolean extendsTyped = candidate.getWord().length() > typed.length()
+                    && candidate.getWord().startsWith(typed);
+            if (words.getTypedWordValid() && extendsTyped) return false;
+            if (words.getWillAutoCorrect() && i == SuggestedWords.INDEX_OF_AUTO_CORRECTION) {
+                return true;
+            }
+            return !words.getTypedWordValid() && extendsTyped
+                    && candidate.isKindOf(SuggestedWordInfo.KIND_COMPLETION);
+        }
+        return false;
+    }
+
     private int getPositionInSuggestionStrip(int indexInSuggestedWords, SuggestedWords suggestedWords,
-            boolean typedWordOnLeft, int displayedCount) {
+            boolean typedWordLayout, boolean centerAlternative, int displayedCount) {
         SettingsValues settingsValues = Settings.getValues();
-        boolean shouldOmitTypedWord = !typedWordOnLeft && shouldOmitTypedWord(suggestedWords.getInputStyle(),
+        boolean shouldOmitTypedWord = !typedWordLayout && shouldOmitTypedWord(suggestedWords.getInputStyle(),
                 settingsValues.mGestureFloatingPreviewTextEnabled, true);
         // This is a presentation choice only. It must not mark the center word as autocorrected.
-        return getPositionInSuggestionStrip(typedWordOnLeft ? displayedCount : indexInSuggestedWords,
-                typedWordOnLeft || suggestedWords.getWillAutoCorrect(),
+        return getPositionInSuggestionStrip(typedWordLayout ? displayedCount : indexInSuggestedWords,
+                typedWordLayout ? centerAlternative : suggestedWords.getWillAutoCorrect(),
                 shouldOmitTypedWord, mCenterPositionInStrip, mTypedWordPositionWhenAutocorrect);
     }
 
@@ -340,14 +365,18 @@ final class SuggestionStripLayoutHelper {
             return layoutPunctuationsAndReturnStartIndexOfMoreSuggestions(punc, stripView);
         }
 
-        final boolean typedWordOnLeft = showTypedWordOnLeft(suggestedWords);
-        final int wordCountToShow = typedWordOnLeft ? suggestedWords.size() : suggestedWords.getWordCountToShow();
+        final boolean typedWordLayout = usesTypedWordLayout(suggestedWords);
+        final boolean centerAlternative = typedWordLayout &&
+                ("ja".equals(Settings.getValues().mLocale.getLanguage())
+                        || (Settings.getValues().mQuickPredictionInsert
+                            ? shouldCenterAlternative(suggestedWords) : suggestedWords.getWillAutoCorrect()));
+        final int wordCountToShow = typedWordLayout ? suggestedWords.size() : suggestedWords.getWordCountToShow();
         final int startIndexOfMoreSuggestions = setupWordViewsAndReturnStartIndexOfMoreSuggestions(
-                suggestedWords, mSuggestionsCountInStrip, typedWordOnLeft);
+                suggestedWords, mSuggestionsCountInStrip, typedWordLayout, centerAlternative);
         final TextView centerWordView = mWordViews.get(mCenterPositionInStrip);
         final int stripWidth = stripView.getWidth();
         final int centerWidth = getSuggestionWidth(mCenterPositionInStrip, stripWidth);
-        if (!typedWordOnLeft && (wordCountToShow == 1 || getTextScaleX(centerWordView.getText(), centerWidth,
+        if (!typedWordLayout && (wordCountToShow == 1 || getTextScaleX(centerWordView.getText(), centerWidth,
                 centerWordView.getPaint()) < MIN_TEXT_XSCALE)) {
             // Layout only the most relevant suggested word at the center of the suggestion strip
             // by consolidating all slots in the strip.
@@ -364,7 +393,7 @@ final class SuggestionStripLayoutHelper {
         }
 
         final int countInStrip = mSuggestionsCountInStrip;
-        mMoreSuggestionsAvailable = typedWordOnLeft
+        mMoreSuggestionsAvailable = typedWordLayout
                 ? suggestedWords.size() > startIndexOfMoreSuggestions
                 : wordCountToShow > countInStrip;
         @SuppressWarnings("unused")
@@ -400,7 +429,7 @@ final class SuggestionStripLayoutHelper {
      * increase towards the right for LTR scripts and the left for RTL scripts, starting with 0.
      * The position of the most important suggestion is in {@link #mCenterPositionInStrip}. This
      * usually doesn't match the index in <code>suggedtedWords</code> -- see
-     * {@link #getPositionInSuggestionStrip(int,SuggestedWords,boolean,int)}.
+     * {@link #getPositionInSuggestionStrip(int,SuggestedWords,boolean,boolean,int)}.
      *
      * @param positionInStrip the position in the suggestion strip.
      * @param width the maximum width for layout in pixels.
@@ -470,7 +499,7 @@ final class SuggestionStripLayoutHelper {
 
     private int setupWordViewsAndReturnStartIndexOfMoreSuggestions(
             final SuggestedWords suggestedWords, final int maxSuggestionInStrip,
-            final boolean typedWordOnLeft) {
+            final boolean typedWordLayout, final boolean centerAlternative) {
         // Clear all suggestions first
         for (int positionInStrip = 0; positionInStrip < maxSuggestionInStrip; ++positionInStrip) {
             final TextView wordView = mWordViews.get(positionInStrip);
@@ -485,11 +514,11 @@ final class SuggestionStripLayoutHelper {
         int indexInSuggestedWords;
         for (indexInSuggestedWords = 0; indexInSuggestedWords < suggestedWords.size()
                 && count < maxSuggestionInStrip; indexInSuggestedWords++) {
-            if (typedWordOnLeft && isDuplicateTypedWord(suggestedWords, indexInSuggestedWords)) {
+            if (typedWordLayout && isDuplicateTypedWord(suggestedWords, indexInSuggestedWords)) {
                 continue;
             }
             final int positionInStrip = getPositionInSuggestionStrip(indexInSuggestedWords,
-                    suggestedWords, typedWordOnLeft, count);
+                    suggestedWords, typedWordLayout, centerAlternative, count);
             if (positionInStrip < 0) {
                 continue;
             }

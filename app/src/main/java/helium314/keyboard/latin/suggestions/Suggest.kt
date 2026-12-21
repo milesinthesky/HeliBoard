@@ -154,7 +154,16 @@ class Suggest(private val mDictionaryFacilitator: DictionaryFacilitator) {
             suggestionsContainer.firstOrNull()?.let {
                 SuggestedWordInfo.changesOnlyLowercaseToUppercase(typedWordString, it.word, settings.mLocale)
             } == true
-        val hasAutoCorrection = dictionaryAutoCorrection && !preserveTypedCase
+        // In quick-prediction mode space accepts the center word. Do not automatically
+        // extend a known, complete French/English word (test -> tests, bien -> bientôt).
+        // Keep the native correction decision for actual spelling changes and incomplete words.
+        val preserveCompleteWord = settings.mQuickPredictionInsert &&
+            settings.mLocale.language in setOf("fr", "en") &&
+            typedWordFirstOccurrenceWordInfo != null &&
+            suggestionsContainer.firstOrNull()?.word?.let {
+                it.length > capitalizedTypedWord.length && it.startsWith(capitalizedTypedWord)
+            } == true
+        val hasAutoCorrection = dictionaryAutoCorrection && !preserveTypedCase && !preserveCompleteWord
         val typedWordInfo = SuggestedWordInfo(typedWordString, "", SuggestedWordInfo.MAX_SCORE,
             SuggestedWordInfo.KIND_TYPED, typedWordFirstOccurrenceWordInfo?.sourceDict ?: Dictionary.DICTIONARY_USER_TYPED,
             SuggestedWordInfo.NOT_AN_INDEX , SuggestedWordInfo.NOT_A_CONFIDENCE)
