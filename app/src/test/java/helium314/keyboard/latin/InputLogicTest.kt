@@ -650,6 +650,12 @@ class InputLogicTest {
         val manager = latinIME.clipboardHistoryManager
         try {
             clipboard.setPrimaryClip(android.content.ClipData.newPlainText("test", "copied text"))
+            // Robolectric 4.16.1 stamps clipboard data with uptimeMillis, while Android's
+            // ClipboardService uses wall-clock time. Simulate the real platform timestamp
+            // so the three-minute freshness check exercises the actual production behavior.
+            val description = requireNotNull(clipboard.primaryClip).description
+            android.content.ClipDescription::class.java.getDeclaredMethod("setTimestamp", java.lang.Long.TYPE)
+                .apply { isAccessible = true }.invoke(description, System.currentTimeMillis())
             val preview = manager.getInlineTextSuggestion(latinIME.currentInputEditorInfo)
             assertNotNull(preview)
             assertEquals("copied text", preview.preview)
