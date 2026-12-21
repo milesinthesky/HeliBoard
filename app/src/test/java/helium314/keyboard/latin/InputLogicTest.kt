@@ -714,6 +714,67 @@ class InputLogicTest {
         assertNull(quickSpace(prediction("hello")))
     }
 
+    @Test fun `quick prediction honors always show suggestions in no-suggestions text fields`() {
+        enableQuickPrediction()
+        latinIME.prefs().edit {
+            putBoolean(Settings.PREF_ALWAYS_SHOW_SUGGESTIONS, false)
+            putBoolean(Settings.PREF_BIGRAM_PREDICTIONS, false)
+        }
+        // Exact EditorInfo input type observed in a normal Instagram/Feurstagram field.
+        setInputType(0x2ac001)
+        assertFalse(settingsValues.mInputAttributes.mShouldShowSuggestions)
+        assertFalse(settingsValues.mSuggestionsEnabled)
+        assertFalse(settingsValues.mQuickPredictionInsert)
+        assertNull(quickSpace(prediction("hello")))
+
+        latinIME.prefs().edit { putBoolean(Settings.PREF_ALWAYS_SHOW_SUGGESTIONS, true) }
+        setText("")
+        assertTrue(settingsValues.mSuggestionsEnabled)
+        assertTrue(settingsValues.mQuickPredictionInsert)
+        assertTrue(settingsValues.mBigramPredictionEnabled)
+
+        chainInput("hel")
+        val typed = SuggestedWordInfo("hel", "", 0, SuggestedWordInfo.KIND_TYPED, dict, 0, 0)
+        val center = SuggestedWordInfo("hello", "", 0, SuggestedWordInfo.KIND_COMPLETION, dict, 0, 0)
+        inputLogic.setSuggestedWords(SuggestedWords(listOf(typed, center), null, typed, false,
+            false, false, InputStyle.TYPING, 0))
+        assertNotNull(quickSpace(center))
+        assertEquals("hello ", text)
+        checkConnectionConsistency()
+        handleMessages()
+        assertNotNull(quickSpace(prediction("world")))
+        assertEquals("hello world ", text)
+        checkConnectionConsistency()
+        handleMessages()
+    }
+
+    @Test fun `quick prediction respects web exception and sensitive fields even with override`() {
+        enableQuickPrediction()
+        latinIME.prefs().edit {
+            putBoolean(Settings.PREF_ALWAYS_SHOW_SUGGESTIONS, true)
+            putBoolean(Settings.PREF_ALWAYS_SHOW_SUGGESTIONS_EXCEPT_WEB_TEXT, true)
+        }
+        setInputType(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_WEB_EDIT_TEXT
+            or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS)
+        assertFalse(settingsValues.mSuggestionsEnabled)
+        assertFalse(settingsValues.mQuickPredictionInsert)
+
+        latinIME.prefs().edit { putBoolean(Settings.PREF_ALWAYS_SHOW_SUGGESTIONS_EXCEPT_WEB_TEXT, false) }
+        setText("")
+        assertTrue(settingsValues.mSuggestionsEnabled)
+        assertTrue(settingsValues.mQuickPredictionInsert)
+
+        for (type in listOf(
+            InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD,
+            InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD,
+            InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS,
+            InputType.TYPE_CLASS_NUMBER)) {
+            setInputType(type)
+            assertFalse(settingsValues.mQuickPredictionInsert)
+            assertNull(quickSpace(prediction("hello")))
+        }
+    }
+
     @Test fun `quick prediction rejects outdated composition and selected text`() {
         enableQuickPrediction()
         chainInput("abc")
