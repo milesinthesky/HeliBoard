@@ -36,6 +36,7 @@ fun <T: Any> MultiListPickerDialog(
     modifier: Modifier = Modifier,
     title: (@Composable () -> Unit)? = null,
     initialSelection: List<T> = emptyList(),
+    leadingContent: (@Composable (T) -> Unit)? = null,
     getItemName: (@Composable (T) -> String) = { it.toString() },
 ) {
     var selected by remember { mutableStateOf(initialSelection.toSet()) }
@@ -61,8 +62,9 @@ fun <T: Any> MultiListPickerDialog(
                                     selected = if (item in selected) selected - item else selected + item
                                 }
                                 .padding(horizontal = 16.dp)
-                                .heightIn(min = 40.dp)
+                                .heightIn(min = if (leadingContent != null) 56.dp else 40.dp)
                         ) {
+                            leadingContent?.invoke(item)
                             Text(
                                 text = getItemName(item),
                                 modifier = Modifier.weight(1f),

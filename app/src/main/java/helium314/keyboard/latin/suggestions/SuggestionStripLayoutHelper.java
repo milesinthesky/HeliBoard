@@ -184,7 +184,8 @@ final class SuggestionStripLayoutHelper {
         return bitmapDrawable;
     }
 
-    private CharSequence getStyledSuggestedWord(SuggestedWords suggestedWords, int indexInSuggestedWords) {
+    static CharSequence getStyledSuggestedWord(SuggestedWords suggestedWords, int indexInSuggestedWords,
+            boolean isCenter, int options, boolean boldTypedWord) {
         if (indexInSuggestedWords >= suggestedWords.size()) {
             return null;
         }
@@ -195,14 +196,14 @@ final class SuggestionStripLayoutHelper {
                 && indexInSuggestedWords == SuggestedWords.INDEX_OF_AUTO_CORRECTION;
         boolean isTypedWordValid = suggestedWords.getTypedWordValid()
                 && indexInSuggestedWords == SuggestedWords.INDEX_OF_TYPED_WORD;
-        if (!isAutoCorrection && !isTypedWordValid) {
+        if (!isCenter && !isAutoCorrection && !isTypedWordValid) {
             return word;
         }
 
         Spannable spannedWord = new SpannableString(word);
-        int options = mSuggestionStripOptions;
-        if ((isAutoCorrection && (options & AUTO_CORRECT_BOLD) != 0)
-                || (isTypedWordValid && Settings.getValues().mBoldTypedWord
+        // Visual emphasis follows the displayed center slot even for predictions and completions.
+        if (isCenter || (isAutoCorrection && (options & AUTO_CORRECT_BOLD) != 0)
+                || (isTypedWordValid && boldTypedWord
                         && (options & VALID_TYPED_WORD_BOLD) != 0)) {
             addStyleSpan(spannedWord, BOLD_SPAN);
         }
@@ -496,7 +497,9 @@ final class SuggestionStripLayoutHelper {
             // {@link TextView#getTag()} is used to get the index in suggestedWords at
             // {@link SuggestionStripView#onClick(View)}.
             wordView.setTag(indexInSuggestedWords);
-            wordView.setText(getStyledSuggestedWord(suggestedWords, indexInSuggestedWords));
+            wordView.setText(getStyledSuggestedWord(suggestedWords, indexInSuggestedWords,
+                    positionInStrip == mCenterPositionInStrip, mSuggestionStripOptions,
+                    Settings.getValues().mBoldTypedWord));
             wordView.setTextColor(getSuggestionTextColor(suggestedWords, indexInSuggestedWords));
             KeyboardTypeface.applyToTextView(wordView);
             if (SuggestionStripView.DEBUG_SUGGESTIONS) {

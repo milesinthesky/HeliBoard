@@ -6,6 +6,8 @@ import android.content.Context
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -15,9 +17,14 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import androidx.core.graphics.drawable.toBitmap
 import helium314.keyboard.keyboard.KeyboardSwitcher
 import helium314.keyboard.latin.R
 import helium314.keyboard.latin.permissions.PermissionsUtil
@@ -264,11 +271,23 @@ fun createCorrectionSettings(context: Context) = listOf(
         ) { NextScreenIcon() }
         if (showDialog) {
             val selected = remember { prefs.getStringSet(setting.key, emptySet()).orEmpty().toList() }
-            val names = remember {
-                AppsUtils.getPackagesWithNameAndIcon(packageManager).associate { it.first to it.second }
+            val apps = remember {
+                AppsUtils.getPackagesWithNameAndIcon(packageManager).associateBy { it.first }.toMutableMap().apply {
+                    // Preserve old selections; try to load labels/icons for non-launchable apps.
+                    selected.filterNot { containsKey(it) }.forEach { pkg ->
+                        runCatching {
+                            val info = packageManager.getApplicationInfo(pkg, 0)
+                            put(pkg, Triple(pkg, info.loadLabel(packageManager).toString(), info.loadIcon(packageManager)))
+                        }
+                    }
+                }
             }
-            // Keep previously selected packages even if the app is currently uninstalled or hidden.
-            val packages = remember { (names.keys + selected).distinct().sortedBy { names[it] ?: it } }
+            // Retain unavailable packages so an existing exclusion can still be removed.
+            val packages = remember {
+                (apps.keys + selected).distinct().sortedBy { (apps[it]?.second ?: it).lowercase() }
+            }
+            val iconPx = with(LocalDensity.current) { 32.dp.roundToPx() }.coerceAtLeast(1)
+            val fallbackIcon = remember { packageManager.defaultActivityIcon }
             MultiListPickerDialog(
                 onDismissRequest = { showDialog = false },
                 items = packages,
@@ -278,7 +297,12 @@ fun createCorrectionSettings(context: Context) = listOf(
                     showDialog = false
                 },
                 title = { Text(setting.title) },
-                getItemName = { pkg -> names[pkg]?.let { "$it ($pkg)" } ?: pkg },
+                leadingContent = { pkg ->
+                    val icon = apps[pkg]?.third ?: fallbackIcon
+                    val bitmap = remember(icon, iconPx) { icon.toBitmap(iconPx, iconPx).asImageBitmap() }
+                    Image(bitmap, contentDescription = null, modifier = Modifier.size(32.dp))
+                },
+                getItemName = { pkg -> apps[pkg]?.second ?: pkg },
             )
         }
     },
