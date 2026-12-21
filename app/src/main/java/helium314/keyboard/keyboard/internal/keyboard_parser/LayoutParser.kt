@@ -37,8 +37,13 @@ object LayoutParser {
     fun parseLayout(layoutType: LayoutType, params: KeyboardParams, context: Context): MutableList<MutableList<KeyData>> {
         if (layoutType == LayoutType.FUNCTIONAL && !params.mId.element.takesFunctionalKeys)
             return mutableListOf(mutableListOf()) // no functional keys
-        val layoutName = if (layoutType == LayoutType.MAIN) params.mId.subtype.mainLayoutName
-            else params.mId.subtype.layouts[layoutType] ?: Settings.readDefaultLayoutName(layoutType, context.prefs())
+        val layoutName = if (layoutType == LayoutType.MAIN) {
+            // Keep the existing Japanese subtype ID/layout preference, while using Confort's
+            // physical key positions for the romaji alphabet. Kana flick is unaffected.
+            if (params.mId.locale.language == "ja" && params.mId.subtype.mainLayoutName == "qwerty")
+                "romaji_confort"
+            else params.mId.subtype.mainLayoutName
+        } else params.mId.subtype.layouts[layoutType] ?: Settings.readDefaultLayoutName(layoutType, context.prefs())
         return layoutCache.getOrPut(layoutType.name + layoutName) {
             createCacheLambda(layoutType, layoutName, context)
         }(params).apply {

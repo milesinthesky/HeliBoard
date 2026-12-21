@@ -508,6 +508,25 @@ f""", // no newline at the end
         assertEquals(setOf("€", "£", "$", "¥"), currency.toKeyParams(params).mPopupKeys?.mapNotNull { it.mLabel }?.toSet())
     }
 
+    @Test fun romajiConfortPopupsMatchAzertyPositions() {
+        fun keys(name: String) = LayoutParser.parseJsonString(
+            File("src/main/assets/layouts/main/$name.json").readText()
+        ).map { row -> row.mapNotNull { it.compute(params) } }
+
+        val romaji = keys("romaji_confort")
+        val azerty = keys("azerty_confort")
+        assertEquals(listOf("qwertyuiop", "asdfghjkl'", "zxcvbnm"),
+            romaji.map { row -> row.joinToString("") { it.label } })
+        assertEquals(azerty.map { row -> row.size }, romaji.map { row -> row.size })
+        romaji.zip(azerty).forEach { (romajiRow, azertyRow) ->
+            romajiRow.zip(azertyRow).forEach { (romajiKey, azertyKey) ->
+                assertEquals(azertyKey.popup.getPopupKeyLabels(params)?.toList(),
+                    romajiKey.popup.getPopupKeyLabels(params)?.toList())
+                assertEquals(azertyKey.groupId, romajiKey.groupId)
+            }
+        }
+    }
+
     @Test fun parseExistingLayouts() {
         val dir = File("src/main/assets/layouts")
         dir.walk().forEach {

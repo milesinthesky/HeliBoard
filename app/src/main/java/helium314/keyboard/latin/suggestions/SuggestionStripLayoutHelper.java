@@ -218,11 +218,20 @@ final class SuggestionStripLayoutHelper {
      * @return Non-negative integer of the position in the suggestion strip.
      *         Negative integer if the word of the index shouldn't be shown on the suggestion strip.
      */
+    private boolean showJapaneseTypedWord(SuggestedWords suggestedWords) {
+        return Settings.getValues().mLocale.getLanguage().equals("ja")
+                && suggestedWords.getTypedWordInfoOrNull() != null;
+    }
+
     private int getPositionInSuggestionStrip(int indexInSuggestedWords, SuggestedWords suggestedWords) {
         SettingsValues settingsValues = Settings.getValues();
-        boolean shouldOmitTypedWord = shouldOmitTypedWord(suggestedWords.getInputStyle(),
+        final boolean japaneseTypedWord = showJapaneseTypedWord(suggestedWords);
+        boolean shouldOmitTypedWord = !japaneseTypedWord && shouldOmitTypedWord(suggestedWords.getInputStyle(),
                 settingsValues.mGestureFloatingPreviewTextEnabled, true);
-        return getPositionInSuggestionStrip(indexInSuggestedWords, suggestedWords.getWillAutoCorrect(),
+        // Japanese conversion is manual, but the first candidate still belongs in the
+        // center and the unconverted composition in the left slot.
+        return getPositionInSuggestionStrip(indexInSuggestedWords,
+                japaneseTypedWord || suggestedWords.getWillAutoCorrect(),
                 shouldOmitTypedWord, mCenterPositionInStrip, mTypedWordPositionWhenAutocorrect);
     }
 
@@ -322,14 +331,15 @@ final class SuggestionStripLayoutHelper {
             return layoutPunctuationsAndReturnStartIndexOfMoreSuggestions(punc, stripView);
         }
 
-        final int wordCountToShow = suggestedWords.getWordCountToShow();
+        final boolean japaneseTypedWord = showJapaneseTypedWord(suggestedWords);
+        final int wordCountToShow = japaneseTypedWord ? suggestedWords.size() : suggestedWords.getWordCountToShow();
         final int startIndexOfMoreSuggestions = setupWordViewsAndReturnStartIndexOfMoreSuggestions(
                 suggestedWords, mSuggestionsCountInStrip);
         final TextView centerWordView = mWordViews.get(mCenterPositionInStrip);
         final int stripWidth = stripView.getWidth();
         final int centerWidth = getSuggestionWidth(mCenterPositionInStrip, stripWidth);
-        if (wordCountToShow == 1 || getTextScaleX(centerWordView.getText(), centerWidth,
-                centerWordView.getPaint()) < MIN_TEXT_XSCALE) {
+        if (!japaneseTypedWord && (wordCountToShow == 1 || getTextScaleX(centerWordView.getText(), centerWidth,
+                centerWordView.getPaint()) < MIN_TEXT_XSCALE)) {
             // Layout only the most relevant suggested word at the center of the suggestion strip
             // by consolidating all slots in the strip.
             final int countInStrip = 1;

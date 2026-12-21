@@ -115,7 +115,8 @@ class Suggest(private val mDictionaryFacilitator: DictionaryFacilitator) {
             suggestionsContainer.sortByDescending { it.score }
         }
 
-        if (typedWordString.isNotEmpty() && mDictionaryFacilitator.mainLocale.language == "ja") {
+        val isJapanese = mDictionaryFacilitator.mainLocale.language == "ja"
+        if (typedWordString.isNotEmpty() && isJapanese) {
             // kana->kanji conversion candidates are generated separately and merged here so they show up in the normal strip
             suggestionsContainer.addAll(0, JapaneseKanaKanjiConverter.getSuggestions(typedWordString))
         }
@@ -140,7 +141,7 @@ class Suggest(private val mDictionaryFacilitator: DictionaryFacilitator) {
                 val suggestionForTypedWord = suggestions.firstOrNull { it.word == capitalizedTypedWord }
                 suggestionForFirstInContainer to suggestionForTypedWord
             },
-            isCorrectionEnabled && mDictionaryFacilitator.mainLocale.language != "ja",
+            isCorrectionEnabled && !isJapanese,
             wordComposer,
             suggestionResults,
             firstOccurrenceOfTypedWordInSuggestions,
@@ -168,11 +169,11 @@ class Suggest(private val mDictionaryFacilitator: DictionaryFacilitator) {
         // If there is an incoming autocorrection, make sure typed word is shown, so user is able to override it.
         // Otherwise, if the relevant setting is enabled, show the typed word in the middle.
         val typedWordWasCapitalized = capitalizedTypedWord != typedWordString
-        val correctToCapitalizedWord = typedWordWasCapitalized && isCorrectionEnabled && Settings.getValues().mAutoCorrectCapitalizedSuggestion
+        val correctToCapitalizedWord = !isJapanese && typedWordWasCapitalized && isCorrectionEnabled && Settings.getValues().mAutoCorrectCapitalizedSuggestion
             && !wordComposer.isCursorFrontOrMiddleOfComposingWord && typedWordString.drop(1).none { it.isUpperCase() }
         val indexOfTypedWord = 1 + if (hasAutoCorrection) SuggestedWords.INDEX_OF_AUTO_CORRECTION else SuggestedWords.INDEX_OF_TYPED_WORD
         if (
-            (hasAutoCorrection
+            !isJapanese && (hasAutoCorrection
                 || (Settings.getValues().mCenterSuggestionTextToEnter && !wordComposer.isResumed)
                 || typedWordWasCapitalized
             ) && suggestionsList.size >= indexOfTypedWord && capitalizedTypedWord.isNotEmpty()) {
