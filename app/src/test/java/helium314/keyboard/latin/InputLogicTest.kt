@@ -88,66 +88,78 @@ class InputLogicTest {
     }
 
     @Test fun `French punctuation uses immediate single spaces`() {
-        latinIME.switchToSubtype(SubtypeSettings.getResourceSubtypesForLocale("fr".constructLocale()).first())
+        val french = SubtypeSettings.getResourceSubtypesForLocale("fr".constructLocale()).first()
+        // The shadow system locale is English. Enable French in the same subtype settings
+        // used by the real keyboard, otherwise refreshing the subtype cache on startInput
+        // falls back to English.
+        SubtypeSettings.addEnabledSubtype(latinIME.prefs(), french)
+        latinIME.switchToSubtype(french)
+        SubtypeSettings.setSelectedSubtype(latinIME.prefs(), french)
         handleMessages()
-        setInputType(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE)
-        assertEquals("fr", settingsValues.mLocale.language)
+        try {
+            setInputType(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE)
+            assertEquals("fr", settingsValues.mLocale.language)
 
-        fun press(char: Char) {
-            latinIME.onEvent(Event.createSoftwareKeypressEvent(char.code, 0, 0, 0, false))
-            handleMessages()
-            checkConnectionConsistency()
+            fun press(char: Char) {
+                latinIME.onEvent(Event.createSoftwareKeypressEvent(char.code, 0, 0, 0, false))
+                handleMessages()
+                checkConnectionConsistency()
+            }
+
+            setText("Bonjour ")
+            press(',')
+            assertEquals("Bonjour, ", text)
+            press(' ')
+            assertEquals("Bonjour, ", text)
+            press('a')
+            assertEquals("Bonjour, a", text)
+
+            setText("Salut")
+            press('!')
+            assertEquals("Salut ! ", text)
+            press('?')
+            assertEquals("Salut !? ", text)
+
+            setText("Salut ")
+            press('.')
+            assertEquals("Salut. ", text)
+            press('.')
+            press('.')
+            assertEquals("Salut... ", text)
+
+            setText("Exemple")
+            press(':')
+            assertEquals("Exemple : ", text)
+            setText("Exemple")
+            press(';')
+            assertEquals("Exemple ; ", text)
+
+            setText("3")
+            press(',')
+            press('1')
+            press('4')
+            assertEquals("3,14", text)
+
+            setText("12")
+            press(':')
+            press('3')
+            press('0')
+            assertEquals("12:30", text)
+
+            setText("l")
+            press('\'')
+            press('a')
+            assertEquals("l'a", text)
+
+            setInputType(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI)
+            setText("example")
+            press('.')
+            assertEquals("example.", text)
+        } finally {
+            // Avoid leaking the enabled French subtype into other tests.
+            latinIME.prefs().edit { clear() }
+            SubtypeSettings.reloadEnabledSubtypes(latinIME)
         }
-
-        setText("Bonjour ")
-        press(',')
-        assertEquals("Bonjour, ", text)
-        press(' ')
-        assertEquals("Bonjour, ", text)
-        press('a')
-        assertEquals("Bonjour, a", text)
-
-        setText("Salut")
-        press('!')
-        assertEquals("Salut ! ", text)
-        press('?')
-        assertEquals("Salut !? ", text)
-
-        setText("Salut ")
-        press('.')
-        assertEquals("Salut. ", text)
-        press('.')
-        press('.')
-        assertEquals("Salut... ", text)
-
-        setText("Exemple")
-        press(':')
-        assertEquals("Exemple : ", text)
-        setText("Exemple")
-        press(';')
-        assertEquals("Exemple ; ", text)
-
-        setText("3")
-        press(',')
-        press('1')
-        press('4')
-        assertEquals("3,14", text)
-
-        setText("12")
-        press(':')
-        press('3')
-        press('0')
-        assertEquals("12:30", text)
-
-        setText("l")
-        press('\'')
-        press('a')
-        assertEquals("l'a", text)
-
-        setInputType(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI)
-        setText("example")
-        press('.')
-        assertEquals("example.", text)
     }
 
     @Test fun inputCode() {
