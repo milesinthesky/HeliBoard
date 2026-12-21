@@ -1,0 +1,320 @@
+[
+  [
+    {
+      "label": "#",
+      "width": 0.13
+    },
+    {
+      "label": "€",
+      "width": 0.08,
+      "groupId": -1,
+      "popup": {
+        "main": {
+          "label": "€"
+        },
+        "relevant": [
+          {
+            "label": "£"
+          },
+          {
+            "label": "$"
+          },
+          {
+            "label": "¥"
+          },
+          {
+            "label": "!fixedColumnOrder!4"
+          }
+        ]
+      }
+    },
+    {
+      "label": "&",
+      "width": 0.08
+    },
+    {
+      "label": "_",
+      "width": 0.08
+    },
+    {
+      "label": "-",
+      "width": 0.08,
+      "groupId": -1,
+      "popup": {
+        "main": {
+          "label": "—"
+        },
+        "relevant": [
+          {
+            "label": "⁻"
+          },
+          {
+            "label": "–"
+          }
+        ]
+      }
+    },
+    {
+      "label": "1",
+      "width": 0.14,
+      "groupId": -1,
+      "popup": {
+        "main": {
+          "label": "¹"
+        },
+        "relevant": [
+          {
+            "label": "½"
+          },
+          {
+            "label": "¼"
+          },
+          {
+            "label": "⅛"
+          },
+          {
+            "label": "⅓"
+          }
+        ]
+      }
+    },
+    {
+      "label": "2",
+      "width": 0.14,
+      "groupId": -1,
+      "popup": {
+        "main": {
+          "label": "²"
+        },
+        "relevant": [
+          {
+            "label": "⅔"
+          }
+        ]
+      }
+    },
+    {
+      "label": "3",
+      "width": 0.14,
+      "groupId": -1,
+      "popup": {
+        "main": {
+          "label": "³"
+        },
+        "relevant": [
+          {
+            "label": "¾"
+          },
+          {
+            "label": "⅜"
+          }
+        ]
+      }
+    },
+    {
+      "label": "?",
+      "width": 0.13,
+      "groupId": -1,
+      "popup": {
+        "main": {
+          "label": "¿"
+        },
+        "relevant": []
+      }
+    }
+  ],
+  [
+    {
+      "label": "@",
+      "width": 0.13
+    },
+    {
+      "label": "(",
+      "width": 0.08,
+      "groupId": -1,
+      "popup": {
+        "main": {
+          "label": "<"
+        },
+        "relevant": [
+          {
+            "label": "{"
+          },
+          {
+            "label": "["
+          }
+        ]
+      }
+    },
+    {
+      "label": ")",
+      "width": 0.08,
+      "groupId": -1,
+      "popup": {
+        "main": {
+          "label": ">"
+        },
+        "relevant": [
+          {
+            "label": "}"
+          },
+          {
+            "label": "]"
+          }
+        ]
+      }
+    },
+    {
+      "label": "=",
+      "width": 0.08,
+      "groupId": -1,
+      "popup": {
+        "main": {
+          "label": "≠"
+        },
+        "relevant": [
+          {
+            "label": "≈"
+          }
+        ]
+      }
+    },
+    {
+      "label": "+",
+      "width": 0.08,
+      "groupId": -1,
+      "popup": {
+        "main": {
+          "label": "±"
+        },
+        "relevant": []
+      }
+    },
+    {
+      "label": "4",
+      "width": 0.14,
+      "groupId": -1,
+      "popup": {
+        "main": {
+          "label": "⁴"
+        },
+        "relevant": []
+      }
+    },
+    {
+      "label": "5",
+      "width": 0.14,
+      "groupId": -1,
+      "popup": {
+        "main": {
+          "label": "ⁿ"
+        },
+        "relevant": [
+          {
+            "label": "⅝"
+          }
+        ]
+      }
+    },
+    {
+      "label": "6",
+      "width": 0.14
+    },
+    {
+      "label": "!",
+      "width": 0.13,
+      "groupId": -1,
+      "popup": {
+        "main": {
+          "label": "¡"
+        },
+        "relevant": []
+      }
+    }
+  ],
+  [
+    {
+      "label": "'",
+      "width": 0.08,
+      "groupId": -1,
+      "popup": {
+        "main": {
+          "label": "`"
+        },
+        "relevant": [
+          {
+            "label": "’"
+          },
+          {
+            "label": "‡"
+          },
+          {
+            "label": "†"
+          },
+          {
+            "label": "‹"
+          },
+          {
+            "label": "›"
+          }
+        ]
+      }
+    },
+    {
+      "label": ":",
+      "width": 0.08,
+      "groupId": -1,
+      "popup": {
+        "main": {
+          "label": ";"
+        },
+        "relevant": []
+      }
+    },
+    {
+      "label": "%",
+      "width": 0.08,
+      "groupId": -1,
+      "popup": {
+        "main": {
+          "label": "‰"
+        },
+        "relevant": []
+      }
+    },
+    {
+      "label": "/",
+      "width": 0.08,
+      "groupId": -1,
+      "popup": {
+        "main": {
+          "label": "\\"
+        },
+        "relevant": [
+          {
+            "label": "÷"
+          }
+        ]
+      }
+    },
+    {
+      "label": "7",
+      "width": 0.14,
+      "groupId": -1,
+      "popup": {
+        "main": {
+          "label": "⅞"
+        },
+        "relevant": []
+      }
+    },
+    {
+      "label": "8",
+      "width": 0.14
+    },
+    {
+      "label": "9",
+      "width": 0.14
+    }
+  ]
+]

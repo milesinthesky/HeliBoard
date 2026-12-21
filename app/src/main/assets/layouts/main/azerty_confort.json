@@ -1,0 +1,334 @@
+[
+  [
+    {
+      "label": "a",
+      "width": 0.1,
+      "popup": {
+        "main": {
+          "label": "1"
+        },
+        "relevant": [
+          {
+            "label": "æ"
+          },
+          {
+            "label": "â"
+          },
+          {
+            "label": "à"
+          }
+        ]
+      },
+      "groupId": -1
+    },
+    {
+      "label": "z",
+      "width": 0.1,
+      "popup": {
+        "main": {
+          "label": "2"
+        },
+        "relevant": []
+      }
+    },
+    {
+      "label": "e",
+      "width": 0.1,
+      "popup": {
+        "main": {
+          "label": "3"
+        },
+        "relevant": [
+          {
+            "label": "è"
+          },
+          {
+            "label": "ê"
+          },
+          {
+            "label": "ë"
+          },
+          {
+            "label": "é"
+          }
+        ]
+      },
+      "groupId": -1
+    },
+    {
+      "label": "r",
+      "width": 0.1,
+      "popup": {
+        "main": {
+          "label": "4"
+        },
+        "relevant": []
+      }
+    },
+    {
+      "label": "t",
+      "width": 0.1,
+      "popup": {
+        "main": {
+          "label": "5"
+        },
+        "relevant": []
+      }
+    },
+    {
+      "label": "y",
+      "width": 0.1,
+      "popup": {
+        "main": {
+          "label": "6"
+        },
+        "relevant": [
+          {
+            "label": "ÿ"
+          }
+        ]
+      },
+      "groupId": -1
+    },
+    {
+      "label": "u",
+      "width": 0.1,
+      "popup": {
+        "main": {
+          "label": "7"
+        },
+        "relevant": [
+          {
+            "label": "ù"
+          },
+          {
+            "label": "ü"
+          },
+          {
+            "label": "û"
+          }
+        ]
+      },
+      "groupId": -1
+    },
+    {
+      "label": "i",
+      "width": 0.1,
+      "popup": {
+        "main": {
+          "label": "8"
+        },
+        "relevant": [
+          {
+            "label": "î"
+          },
+          {
+            "label": "ï"
+          }
+        ]
+      },
+      "groupId": -1
+    },
+    {
+      "label": "o",
+      "width": 0.1,
+      "popup": {
+        "main": {
+          "label": "9"
+        },
+        "relevant": [
+          {
+            "label": "ô"
+          },
+          {
+            "label": "œ"
+          }
+        ]
+      },
+      "groupId": -1
+    },
+    {
+      "label": "p",
+      "width": 0.1,
+      "popup": {
+        "main": {
+          "label": "0"
+        },
+        "relevant": []
+      }
+    }
+  ],
+  [
+    {
+      "label": "q",
+      "width": 0.1,
+      "popup": {
+        "main": {
+          "label": "@"
+        },
+        "relevant": []
+      }
+    },
+    {
+      "label": "s",
+      "width": 0.1,
+      "popup": {
+        "main": {
+          "label": "#"
+        },
+        "relevant": []
+      }
+    },
+    {
+      "label": "d",
+      "width": 0.1,
+      "popup": {
+        "main": {
+          "label": "&"
+        },
+        "relevant": []
+      }
+    },
+    {
+      "label": "f",
+      "width": 0.1,
+      "popup": {
+        "main": {
+          "label": "*"
+        },
+        "relevant": []
+      }
+    },
+    {
+      "label": "g",
+      "width": 0.1,
+      "popup": {
+        "main": {
+          "label": "-"
+        },
+        "relevant": []
+      }
+    },
+    {
+      "label": "h",
+      "width": 0.1,
+      "popup": {
+        "main": {
+          "label": "+"
+        },
+        "relevant": []
+      }
+    },
+    {
+      "label": "j",
+      "width": 0.1,
+      "popup": {
+        "main": {
+          "label": "="
+        },
+        "relevant": []
+      }
+    },
+    {
+      "label": "k",
+      "width": 0.1,
+      "popup": {
+        "main": {
+          "label": "("
+        },
+        "relevant": []
+      }
+    },
+    {
+      "label": "l",
+      "width": 0.1,
+      "popup": {
+        "main": {
+          "label": ")"
+        },
+        "relevant": []
+      }
+    },
+    {
+      "label": "m",
+      "width": 0.1,
+      "popup": {
+        "main": {
+          "label": "^"
+        },
+        "relevant": []
+      }
+    }
+  ],
+  [
+    {
+      "label": "w",
+      "width": 0.10571428571428572,
+      "popup": {
+        "main": {
+          "label": "_"
+        },
+        "relevant": []
+      }
+    },
+    {
+      "label": "x",
+      "width": 0.10571428571428572,
+      "popup": {
+        "main": {
+          "label": "€"
+        },
+        "relevant": []
+      }
+    },
+    {
+      "label": "c",
+      "width": 0.10571428571428572,
+      "popup": {
+        "main": {
+          "label": "\""
+        },
+        "relevant": [
+          {
+            "label": "ç"
+          }
+        ]
+      },
+      "groupId": -1
+    },
+    {
+      "label": "v",
+      "width": 0.10571428571428572,
+      "popup": {
+        "main": {
+          "label": ":"
+        },
+        "relevant": []
+      }
+    },
+    {
+      "label": "b",
+      "width": 0.10571428571428572,
+      "popup": {
+        "main": {
+          "label": ";"
+        },
+        "relevant": []
+      }
+    },
+    {
+      "label": "n",
+      "width": 0.10571428571428572,
+      "popup": {
+        "main": {
+          "label": "/"
+        },
+        "relevant": []
+      }
+    },
+    {
+      "label": "'",
+      "width": 0.10571428571428572
+    }
+  ]
+]

@@ -1,0 +1,189 @@
+[
+  [
+    {
+      "label": "shift",
+      "width": 0.13
+    },
+    {
+      "type": "placeholder"
+    },
+    {
+      "label": "delete",
+      "width": 0.13
+    }
+  ],
+  [
+    {
+      "$": "keyboard_state_selector",
+      "alphabet": {
+        "label": "symbol_alpha",
+        "width": 0.1
+      },
+      "symbols": {
+        "label": "symbol_alpha",
+        "width": 0.13
+      },
+      "moreSymbols": {
+        "label": "symbol_alpha",
+        "width": 0.13
+      }
+    },
+    {
+      "$": "keyboard_state_selector",
+      "alphabet": {
+        "label": "emoji",
+        "width": 0.1
+      },
+      "symbols": {
+        "label": "\"",
+        "width": 0.08,
+        "groupId": -1,
+        "popup": {
+          "main": {
+            "label": "“"
+          },
+          "relevant": [
+            {
+              "label": "„"
+            },
+            {
+              "label": "«"
+            },
+            {
+              "label": "»"
+            },
+            {
+              "label": "”"
+            }
+          ]
+        }
+      },
+      "moreSymbols": {
+        "label": "space",
+        "width": 0.31
+      }
+    },
+    {
+      "$": "keyboard_state_selector",
+      "alphabet": {
+        "label": "comma",
+        "width": 0.1,
+        "labelFlags": 1073741824,
+        "groupId": -1
+      },
+      "symbols": {
+        "label": "space",
+        "width": 0.24
+      },
+      "moreSymbols": {
+        "label": "×",
+        "width": 0.105
+      }
+    },
+    {
+      "$": "keyboard_state_selector",
+      "alphabet": {
+        "label": "space",
+        "width": 0.45
+      },
+      "symbols": {
+        "label": "*",
+        "width": 0.08,
+        "groupId": -1,
+        "popup": {
+          "main": {
+            "label": "×"
+          },
+          "relevant": []
+        }
+      },
+      "moreSymbols": {
+        "label": "§",
+        "width": 0.105
+      }
+    },
+    {
+      "$": "keyboard_state_selector",
+      "alphabet": {
+        "label": "period",
+        "width": 0.1,
+        "popup": {
+          "main": {
+            "label": "!"
+          },
+          "relevant": [
+            {
+              "label": ","
+            },
+            {
+              "label": "."
+            },
+            {
+              "label": "?"
+            },
+            {
+              "label": "!fixedColumnOrder!4"
+            }
+          ]
+        },
+        "groupId": -1
+      },
+      "symbols": {
+        "label": ",",
+        "width": 0.06,
+        "groupId": -1
+      },
+      "moreSymbols": {
+        "label": "¶",
+        "width": 0.105
+      }
+    },
+    {
+      "$": "keyboard_state_selector",
+      "alphabet": {
+        "label": "action",
+        "width": 0.15,
+        "labelFlags": 1073741824
+      },
+      "symbols": {
+        "label": "0",
+        "width": 0.14
+      },
+      "moreSymbols": {
+        "label": "°",
+        "width": 0.105
+      }
+    },
+    {
+      "$": "keyboard_state_selector",
+      "symbols": {
+        "label": ".",
+        "width": 0.14,
+        "groupId": -1,
+        "popup": {
+          "main": {
+            "label": "…"
+          },
+          "relevant": [
+            {
+              "label": "•"
+            }
+          ]
+        }
+      },
+      "moreSymbols": {
+        "label": "action",
+        "width": 0.14,
+        "labelFlags": 1073741824
+      }
+    },
+    {
+      "$": "keyboard_state_selector",
+      "symbols": {
+        "label": "action",
+        "width": 0.13,
+        "labelFlags": 1073741824
+      }
+    }
+  ]
+]

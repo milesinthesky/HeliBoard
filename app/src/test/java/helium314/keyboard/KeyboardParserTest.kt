@@ -487,6 +487,27 @@ f""", // no newline at the end
         }
     }
 
+    @Test fun confortLayoutPopups() {
+        fun keys(relativePath: String) = LayoutParser.parseJsonString(
+            File("src/main/assets/layouts/$relativePath").readText()
+        ).flatten().mapNotNull { it.compute(params) }
+
+        val main = keys("main/azerty_confort.json")
+        assertEquals(listOf("€"), main.single { it.label == "x" }.popup.getPopupKeyLabels(params)?.toList())
+        val functional = keys("functional/confort.json")
+        val comma = functional.single { it.label == "comma" }
+        assertEquals(-1, comma.groupId)
+        assertTrue(comma.popup.isEmpty())
+        assertTrue(comma.toKeyParams(params).mPopupKeys.isNullOrEmpty())
+        val period = functional.single { it.label == "period" }
+        assertEquals(-1, period.groupId)
+        assertEquals(setOf("!", ",", ".", "?"), period.toKeyParams(params).mPopupKeys?.mapNotNull { it.mLabel }?.toSet())
+
+        val currency = keys("symbols/confort.json").single { it.label == "€" }
+        assertEquals(-1, currency.groupId)
+        assertEquals(setOf("€", "£", "$", "¥"), currency.toKeyParams(params).mPopupKeys?.mapNotNull { it.mLabel }?.toSet())
+    }
+
     @Test fun parseExistingLayouts() {
         val dir = File("src/main/assets/layouts")
         dir.walk().forEach {

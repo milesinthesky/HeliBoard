@@ -31,6 +31,7 @@
         <item>qwerty</item>
         <item>qwertz</item>
         <item>azerty</item>
+        <item>azerty_confort</item>
         <item>dvorak</item>
         <item>halmak</item>
         <item>hcesar</item>
@@ -45,6 +46,7 @@
         <item>QWERTY</item>
         <item>QWERTZ</item>
         <item>AZERTY</item>
+        <item>AZERTY Confort</item>
         <item>Dvorak</item>
         <item>Halmak</item>
         <item>HCESAR</item>
@@ -54,6 +56,8 @@
         <item>Bépo</item>
         <item>PC</item>
     </string-array>
+
+    <string name="layout_confort" translatable="false">Confort</string>
 
     <!-- Description for Bulgarian (BDS) subtype. -->
     <string name="subtype_bulgarian_bds" translatable="false">%s (BDS)</string>
