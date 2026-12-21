@@ -72,6 +72,7 @@ class SubtypeTest {
     @Test fun japaneseSubtypesCanBeEnabledIndependently() {
         val locale = "ja".constructLocale()
         val japanese = SubtypeSettings.getResourceSubtypesForLocale(locale)
+        assertEquals(2, japanese.size, "Exactly two Japanese resource subtypes, no duplicate entries")
         val romaji = japanese.single { SubtypeLocaleUtils.getCombiningRulesExtraValue(it) == "kana" }
         val flick = japanese.single { SubtypeLocaleUtils.getCombiningRulesExtraValue(it) == "kana_flick" }
         val prefs = latinIME.prefs()
@@ -80,7 +81,11 @@ class SubtypeTest {
         assertEquals(setOf(romaji), enabledJapanese())
         SubtypeSettings.addEnabledSubtype(prefs, flick)
         assertEquals(setOf(romaji, flick), enabledJapanese())
+        SubtypeSettings.reloadEnabledSubtypes(latinIME)
+        assertEquals(setOf(romaji, flick), enabledJapanese())
         SubtypeSettings.removeEnabledSubtype(latinIME, romaji)
+        assertEquals(setOf(flick), enabledJapanese())
+        SubtypeSettings.reloadEnabledSubtypes(latinIME)
         assertEquals(setOf(flick), enabledJapanese())
         SubtypeSettings.removeEnabledSubtype(latinIME, flick)
         assertTrue(enabledJapanese().isEmpty())

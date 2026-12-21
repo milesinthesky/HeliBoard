@@ -210,6 +210,10 @@ object SubtypeSettings {
         // LocaleManagerCompat.getSystemLocales(context) sometimes doesn't return all system locales
         reloadSystemLocales(context)
 
+        // App initialization may be repeated (e.g. recreated application in Robolectric).
+        // Rebuild caches from resources and preferences rather than accumulating duplicates.
+        resourceSubtypesByLocale.clear()
+        enabledSubtypes.clear()
         loadResourceSubtypes(context.resources)
         loadAdditionalSubtypes(context.prefs())
         loadEnabledSubtypes(context)
