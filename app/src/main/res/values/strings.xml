@@ -1327,4 +1327,14 @@ New dictionary:
     <string name="gesture_data_swipe_o_scope">Tool for visualizing gesture data: &lt;a href=%s&gt;Swipe-O-Scope&lt;/a&gt;</string>
 
     <!-- new strings should go above the section for gesture data gathering -->
+    <string name="balanced_suggestion_strip">Center the suggestion strip</string>
+    <string name="balanced_suggestion_strip_summary">Balance the space on both sides, with the toolbar open or closed.</string>
+    <string name="toolbar_arrow_up">Up arrow when toolbar is open</string>
+    <string name="toolbar_arrow_up_summary">Point the toolbar toggle upward when the toolbar is expanded.</string>
+    <string name="bold_typed_word">Bold typed word</string>
+    <string name="bold_typed_word_summary">Show the valid word you typed in bold. This does not change correction highlighting.</string>
+    <string name="immediate_suggestion_space">Insert space immediately after a suggestion</string>
+    <string name="immediate_suggestion_space_summary">Insert a real trailing space when a word is selected. Only in ordinary text fields and languages that use spaces.</string>
+    <string name="preserve_typed_case">Keep lowercase words in mid-sentence</string>
+    <string name="preserve_typed_case_summary">Do not automatically replace a typed lowercase word with its capitalized variant in French or English. Explicitly selected suggestions and sentence capitalization are unchanged.</string>
 </resources>

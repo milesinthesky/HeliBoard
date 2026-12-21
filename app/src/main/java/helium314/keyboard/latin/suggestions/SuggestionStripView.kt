@@ -238,7 +238,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         else {
             newLayoutDirection = if (isRtlLanguage) LAYOUT_DIRECTION_RTL else LAYOUT_DIRECTION_LTR
             direction = if (isRtlLanguage) -1 else 1
-            toolbarExpandKey.scaleX = (if (toolbarContainer.visibility != VISIBLE) 1f else -1f) * direction
+            updateToolbarArrow()
         }
         layoutDirection = newLayoutDirection
         suggestionsStrip.layoutDirection = newLayoutDirection
@@ -251,7 +251,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         suggestionsStrip.isVisible = mode != ToolbarMode.TOOLBAR_KEYS
         toolbarContainer.isVisible = showToolbar
         pinnedKeys.isVisible = suggestionsStrip.isVisible && !showToolbar
-        updateEdgeSpacing()
+        requestLayout()
 
         if (DEBUG_SUGGESTIONS) {
             for (view in debugInfoViews) {
@@ -259,25 +259,50 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
             }
         }
 
-        toolbarExpandKey.scaleX = (if (showToolbar) -1f else 1f) * direction
+        updateToolbarArrow()
     }
 
-    // Equal edge reservations keep the middle suggestion aligned with the keyboard center.
-    // Avoid squeezing the words if the user pins an unusually large number of toolbar keys.
-    private fun updateEdgeSpacing() {
+    private fun updateToolbarArrow() {
+        val settings = Settings.getValues()
+        val open = toolbarContainer.isVisible
+        // The incognito icon is not an arrow and must never be rotated or mirrored.
+        val up = open && settings.mToolbarArrowUp && !settings.mIncognitoModeEnabled
+        toolbarExpandKey.rotation = if (up) -90f else 0f
+        toolbarExpandKey.scaleX = if (up || settings.mIncognitoModeEnabled) 1f
+            else (if (open) -1f else 1f) * direction
+    }
+
+    // Balance the actually measured edges: hidden pinned keys (e.g. voice input)
+    // consume no space, and the pinned container itself may have padding.
+    private fun updateEdgeSpacing(): Boolean {
         val arrowWidth = if (toolbarExpandKey.isVisible) {
             val lp = toolbarExpandKey.layoutParams as LinearLayout.LayoutParams
-            lp.width + lp.marginStart + lp.marginEnd
+            toolbarExpandKey.measuredWidth + lp.marginStart + lp.marginEnd
         } else 0
-        val pinnedWidth = if (pinnedKeys.isVisible) pinnedKeys.childCount * toolbarKeyLayoutParams.width else 0
-        val balance = suggestionsStrip.isVisible && pinnedWidth <= arrowWidth * 2
+        val pinnedWidth = if (pinnedKeys.isVisible) pinnedKeys.measuredWidth else 0
+        val balance = Settings.getValues().mBalancedSuggestionStrip && suggestionsStrip.isVisible &&
+            maxOf(arrowWidth, pinnedWidth) * 2 < measuredWidth
+        var changed = false
         fun resizeSpacer(spacer: View, size: Int) {
             if (spacer.layoutParams.width != size) {
                 spacer.layoutParams = spacer.layoutParams.apply { width = size }
+                changed = true
             }
         }
         resizeSpacer(startSpacer, if (balance) (pinnedWidth - arrowWidth).coerceAtLeast(0) else 0)
         resizeSpacer(endSpacer, if (balance) (arrowWidth - pinnedWidth).coerceAtLeast(0) else 0)
+        return changed
+    }
+
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+        // Measure once more with balanced spacers in the same pass, avoiding the stale
+        // widths from the previous expanded/collapsed state.
+        if (updateEdgeSpacing()) {
+            findViewById<View>(R.id.suggestions_strip_wrapper).forceLayout()
+            findViewById<View>(R.id.suggestion_strip_stack).forceLayout()
+            super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+        }
     }
 
     fun setSuggestions(suggestions: SuggestedWords, isRtlLanguage: Boolean) {
@@ -420,7 +445,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
                 toolbar.findViewWithTag<View>(tag).background = defaultToolbarBackground.constantState?.newDrawable(resources)
                 pinnedKeys.removeView(pinnedKeyView)
             }
-            updateEdgeSpacing()
+            requestLayout()
         }
     }
 
@@ -559,9 +584,10 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
             toolbarExpandKey.isVisible = toolbarIsExpandable
         }
 
+        updateToolbarArrow()
         toolbarExpandKey.setOnClickListener(if (!toolbarIsExpandable) null else this)
         pinnedKeys.isVisible = suggestionsStrip.isVisible && !toolbarContainer.isVisible
-        updateEdgeSpacing()
+        requestLayout()
         isExternalSuggestionVisible = false
     }
 

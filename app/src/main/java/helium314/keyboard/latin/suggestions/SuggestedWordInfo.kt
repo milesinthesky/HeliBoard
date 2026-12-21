@@ -5,6 +5,7 @@ import helium314.keyboard.latin.common.StringUtils
 import helium314.keyboard.latin.common.isEmoji
 import helium314.keyboard.latin.dictionary.Dictionary
 import helium314.keyboard.latin.settings.Settings
+import java.util.Locale
 
 data class SuggestedWordInfo(
     val word: String,
@@ -76,6 +77,12 @@ data class SuggestedWordInfo(
     override fun toString() = if (debugString.isEmpty()) word else "$word ($debugString)"
 
     companion object {
+        // An optional safeguard against learned capitalization variants, not a ban on proper nouns.
+        @JvmStatic
+        fun changesOnlyLowercaseToUppercase(typed: String, suggestion: String, locale: Locale): Boolean =
+            typed.isNotEmpty() && typed == typed.lowercase(locale) && typed != suggestion &&
+                suggestion.lowercase(locale) == typed
+
         const val NOT_AN_INDEX = -1
         const val NOT_A_CONFIDENCE = -1
         const val MAX_SCORE = Int.MAX_VALUE

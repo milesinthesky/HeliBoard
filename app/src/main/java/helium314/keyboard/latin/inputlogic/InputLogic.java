@@ -347,8 +347,26 @@ public final class InputLogic {
             return inputTransaction;
         }
 
+        // Decide before committing: replacing an existing word in the middle of text must
+        // not insert an extra separator. Keep the existing delayed mode as the fallback.
+        final CharSequence textAfter = settingsValues.mImmediateSuggestionSpace
+                && settingsValues.mAutospaceAfterSuggestion && !quickPrediction
+                ? mConnection.getTextAfterCursor(1, 0) : null;
+        final boolean canInsertImmediateSpace = textAfter != null && textAfter.length() == 0
+                && settingsValues.mInputAttributes.mIsGeneralTextInput
+                && !settingsValues.mInputAttributes.mIsPasswordField
+                && !InputTypeUtils.isUriOrEmailType(settingsValues.mInputAttributes.mInputType)
+                && settingsValues.shouldInsertSpacesAutomatically()
+                && settingsValues.mSpacingAndPunctuations.mCurrentLanguageHasSpaces
+                && !mConnection.hasSelection() && mConnection.isCursorPositionKnown()
+                && !mWordComposer.isCursorFrontOrMiddleOfComposingWord()
+                && !suggestionInfo.isEmoji() && !suggestion.isEmpty()
+                && Character.isLetterOrDigit(suggestion.codePointBefore(suggestion.length()));
         commitChosenWord(settingsValues, suggestion, suggestionInfo, LastComposedWord.COMMIT_TYPE_MANUAL_PICK, LastComposedWord.NOT_A_SEPARATOR);
-        if (quickPrediction) {
+        final boolean immediateSpace = canInsertImmediateSpace
+                && !mConnection.textBeforeCursorLooksLikeURL() && !mConnection.wordBeforeCursorMayBeEmail()
+                && !textBeforeCursorMayBeUrlOrSimilar(settingsValues, true);
+        if (quickPrediction || immediateSpace) {
             mConnection.commitCodePoint(Constants.CODE_SPACE);
             cancelDoubleSpacePeriodCountdown();
             mLastKeyTime = inputTransaction.getTimestamp();
@@ -365,6 +383,8 @@ public final class InputLogic {
         // Space state must be updated before calling updateShiftState
         if (quickPrediction)
             mSpaceState = SpaceState.WEAK;
+        else if (immediateSpace)
+            mSpaceState = SpaceState.IMMEDIATE_SUGGESTION;
         else if (settingsValues.mAutospaceAfterSuggestion)
             mSpaceState = SpaceState.PHANTOM;
         inputTransaction.requireShiftUpdate(InputTransaction.SHIFT_UPDATE_NOW);
@@ -595,6 +615,19 @@ public final class InputLogic {
                         && mConnection.isCursorTouchingWord(settingsValues.mSpacingAndPunctuations, false))) {
                 return null;
             }
+        }
+        // Quick prediction normally accepts the center suggestion, even if the dictionary
+        // does not flag it for autocorrection. Respect the case safeguard on this path too.
+        if (mWordComposer.isComposingWord()
+                && settingsValues.mPreserveTypedCase
+                && ("fr".equals(settingsValues.mLocale.getLanguage()) || "en".equals(settingsValues.mLocale.getLanguage()))
+                && keyboardCapsMode != CapsMode.MANUAL && keyboardCapsMode != CapsMode.MANUAL_LOCKED
+                && !getNgramContextFromNthPreviousWordForSuggestion(settingsValues.mSpacingAndPunctuations, 2)
+                    .isBeginningOfSentenceContext()
+                && SuggestedWordInfo.changesOnlyLowercaseToUppercase(mWordComposer.getTypedWord(),
+                    candidate.getWord(), settingsValues.mLocale)) {
+            return onPickSuggestionManually(settingsValues, mSuggestedWords.getTypedWordInfo(),
+                    keyboardCapsMode, handler, true);
         }
         return onPickSuggestionManually(settingsValues, candidate, keyboardCapsMode, handler, true);
     }
@@ -1234,6 +1267,26 @@ public final class InputLogic {
 
         if (tryHandleFrenchPunctuation(event, inputTransaction, handler)) {
             return;
+        }
+
+        // An automatically inserted space should not be doubled by the next explicit space.
+        // Quick-prediction acceptance is already handled before reaching this path.
+        final boolean afterImmediateSuggestion = inputTransaction.getSpaceState() == SpaceState.IMMEDIATE_SUGGESTION
+                && mConnection.getCodePointBeforeCursor() == Constants.CODE_SPACE
+                && !mConnection.hasSelection();
+        if (afterImmediateSuggestion && codePoint == Constants.CODE_SPACE) {
+            mSpaceState = SpaceState.WEAK;
+            inputTransaction.requireShiftUpdate(InputTransaction.SHIFT_UPDATE_NOW);
+            return;
+        }
+        // Match the old delayed-space behavior when punctuation follows a selected word.
+        // French-specific punctuation and spacing are handled by the preceding branch.
+        if (afterImmediateSuggestion && (codePoint == '.' || codePoint == ',' || codePoint == '!' ||
+                codePoint == '?' || codePoint == ':' || codePoint == ';' || codePoint == ')' ||
+                codePoint == ']' || codePoint == '}') && !settingsValues.isUsuallyPrecededBySpace(codePoint)) {
+            mConnection.removeTrailingSpace();
+            if (settingsValues.isUsuallyFollowedBySpace(codePoint))
+                mSpaceState = SpaceState.PHANTOM;
         }
 
         // isComposingWord() may have changed since we stored wasComposing

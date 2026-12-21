@@ -202,7 +202,8 @@ final class SuggestionStripLayoutHelper {
         Spannable spannedWord = new SpannableString(word);
         int options = mSuggestionStripOptions;
         if ((isAutoCorrection && (options & AUTO_CORRECT_BOLD) != 0)
-                || (isTypedWordValid && (options & VALID_TYPED_WORD_BOLD) != 0)) {
+                || (isTypedWordValid && Settings.getValues().mBoldTypedWord
+                        && (options & VALID_TYPED_WORD_BOLD) != 0)) {
             addStyleSpan(spannedWord, BOLD_SPAN);
         }
         if (isAutoCorrection && (options & AUTO_CORRECT_UNDERLINE) != 0) {

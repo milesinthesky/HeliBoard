@@ -42,6 +42,9 @@ public class SpaceState {
     // should not add a duplicate; ordinary backspace can remove the generated space.
     public static final int FRENCH_PUNCTUATION = 5;
 
+    // Real space added immediately after a manually selected word (optional).
+    public static final int IMMEDIATE_SUGGESTION = 6;
+
     private SpaceState() {
         // This class is not publicly instantiable.
     }

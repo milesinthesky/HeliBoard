@@ -75,6 +75,8 @@ fun TextCorrectionScreen(
             Settings.PREF_KEY_USE_DOUBLE_SPACE_PERIOD else null,
         Settings.PREF_AUTOSPACE_AFTER_PUNCTUATION,
         Settings.PREF_AUTOSPACE_AFTER_SUGGESTION,
+        if (prefs.getBoolean(Settings.PREF_AUTOSPACE_AFTER_SUGGESTION, Defaults.PREF_AUTOSPACE_AFTER_SUGGESTION))
+            Settings.PREF_IMMEDIATE_SUGGESTION_SPACE else null,
         if (gestureEnabled) Settings.PREF_AUTOSPACE_BEFORE_GESTURE_TYPING else null,
         if (gestureEnabled) Settings.PREF_AUTOSPACE_AFTER_GESTURE_TYPING else null,
         Settings.PREF_SHIFT_REMOVES_AUTOSPACE,
@@ -84,6 +86,9 @@ fun TextCorrectionScreen(
         if (suggestionsEnabled && prefs.getBoolean(Settings.PREF_ALWAYS_SHOW_SUGGESTIONS, Defaults.PREF_ALWAYS_SHOW_SUGGESTIONS))
             Settings.PREF_ALWAYS_SHOW_SUGGESTIONS_EXCEPT_WEB_TEXT else null,
         if (suggestionsEnabled) Settings.PREF_CENTER_SUGGESTION_TEXT_TO_ENTER else null,
+        if (suggestionsVisible) Settings.PREF_BALANCED_SUGGESTION_STRIP else null,
+        if (suggestionsEnabled) Settings.PREF_BOLD_TYPED_WORD else null,
+        if (suggestionsEnabled || autocorrectEnabled) Settings.PREF_PRESERVE_TYPED_CASE else null,
         if (suggestionsEnabled || autocorrectEnabled) Settings.PREF_SUGGEST_EMOJIS else null,
         if (suggestionsEnabled || autocorrectEnabled) Settings.PREF_INLINE_EMOJI_SEARCH else null,
         Settings.PREF_KEY_USE_PERSONALIZED_DICTS,
@@ -180,6 +185,22 @@ fun createCorrectionSettings(context: Context) = listOf(
     },
     Setting(context, Settings.PREF_AUTOSPACE_AFTER_SUGGESTION, R.string.autospace_after_suggestion) {
         SwitchPreference(it, Defaults.PREF_AUTOSPACE_AFTER_SUGGESTION)
+    },
+    Setting(context, Settings.PREF_IMMEDIATE_SUGGESTION_SPACE,
+        R.string.immediate_suggestion_space, R.string.immediate_suggestion_space_summary) {
+        SwitchPreference(it, Defaults.PREF_IMMEDIATE_SUGGESTION_SPACE)
+    },
+    Setting(context, Settings.PREF_BALANCED_SUGGESTION_STRIP,
+        R.string.balanced_suggestion_strip, R.string.balanced_suggestion_strip_summary) {
+        SwitchPreference(it, Defaults.PREF_BALANCED_SUGGESTION_STRIP) { KeyboardSwitcher.getInstance().setThemeNeedsReload() }
+    },
+    Setting(context, Settings.PREF_BOLD_TYPED_WORD,
+        R.string.bold_typed_word, R.string.bold_typed_word_summary) {
+        SwitchPreference(it, Defaults.PREF_BOLD_TYPED_WORD) { KeyboardSwitcher.getInstance().setThemeNeedsReload() }
+    },
+    Setting(context, Settings.PREF_PRESERVE_TYPED_CASE,
+        R.string.preserve_typed_case, R.string.preserve_typed_case_summary) {
+        SwitchPreference(it, Defaults.PREF_PRESERVE_TYPED_CASE)
     },
     Setting(context, Settings.PREF_AUTOSPACE_AFTER_GESTURE_TYPING, R.string.autospace_after_gesture_typing) {
         SwitchPreference(it, Defaults.PREF_AUTOSPACE_AFTER_GESTURE_TYPING)

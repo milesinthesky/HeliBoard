@@ -130,7 +130,7 @@ class Suggest(private val mDictionaryFacilitator: DictionaryFacilitator) {
         val firstOccurrenceOfTypedWordInSuggestions = SuggestedWordInfo.removeDupsAndTypedWord(capitalizedTypedWord, suggestionsContainer)
         makeFirstTwoSuggestionsNonEmoji(suggestionsContainer)
 
-        val (allowsToBeAutoCorrected, hasAutoCorrection) = shouldBeAutoCorrected(
+        val (allowsToBeAutoCorrected, dictionaryAutoCorrection) = shouldBeAutoCorrected(
             trailingSingleQuotesCount,
             capitalizedTypedWord,
             suggestionsContainer.firstOrNull(),
@@ -147,6 +147,14 @@ class Suggest(private val mDictionaryFacilitator: DictionaryFacilitator) {
             firstOccurrenceOfTypedWordInSuggestions,
             typedWordFirstOccurrenceWordInfo
         )
+        // Keep a lowercase spelling if the proposed automatic correction changes only its case
+        // in ordinary French/English mid-sentence typing. It remains available for manual selection.
+        val preserveTypedCase = settings.mPreserveTypedCase && settings.mLocale.language in setOf("fr", "en") &&
+            capsMode == CapsMode.OFF && !ngramContext.isBeginningOfSentenceContext &&
+            suggestionsContainer.firstOrNull()?.let {
+                SuggestedWordInfo.changesOnlyLowercaseToUppercase(typedWordString, it.word, settings.mLocale)
+            } == true
+        val hasAutoCorrection = dictionaryAutoCorrection && !preserveTypedCase
         val typedWordInfo = SuggestedWordInfo(typedWordString, "", SuggestedWordInfo.MAX_SCORE,
             SuggestedWordInfo.KIND_TYPED, typedWordFirstOccurrenceWordInfo?.sourceDict ?: Dictionary.DICTIONARY_USER_TYPED,
             SuggestedWordInfo.NOT_AN_INDEX , SuggestedWordInfo.NOT_A_CONFIDENCE)

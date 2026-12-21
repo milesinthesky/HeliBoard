@@ -665,6 +665,78 @@ class InputLogicTest {
         settingsValues, Event.createSoftwareKeypressEvent(Constants.CODE_SPACE, 0, 10, 10, false),
         candidate, KeyboardSwitcher.getInstance().keyboardCapsMode, latinIME.mHandler)
 
+    @Test fun `immediate space after manually selecting a word is optional`() {
+        latinIME.prefs().edit {
+            putBoolean(Settings.PREF_AUTOSPACE_AFTER_SUGGESTION, true)
+            putBoolean(Settings.PREF_IMMEDIATE_SUGGESTION_SPACE, true)
+        }
+        try {
+            setInputType(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE)
+            chainInput("hel")
+            pickSuggestion("hello")
+            assertEquals("hello ", text)
+            assertEquals(SpaceState.IMMEDIATE_SUGGESTION, spaceState)
+            input(' ')
+            assertEquals("hello ", text)
+            input('w')
+            assertEquals("hello w", text)
+            checkConnectionConsistency()
+
+            setText("")
+            pickSuggestion("hello")
+            pickSuggestion("world")
+            assertEquals("hello world ", text)
+
+            setText("")
+            pickSuggestion("hello")
+            latinIME.onEvent(Event.createSoftwareKeypressEvent(','.code, 0, 0, 0, false))
+            handleMessages()
+            checkConnectionConsistency()
+            assertEquals("hello,", text)
+            input('w')
+            assertEquals("hello, w", text)
+
+            setInputType(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI)
+            chainInput("exam")
+            pickSuggestion("example")
+            assertEquals("example", text)
+        } finally {
+            latinIME.prefs().edit { remove(Settings.PREF_IMMEDIATE_SUGGESTION_SPACE) }
+        }
+        setInputType(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE)
+        setText("")
+        pickSuggestion("hello")
+        assertEquals("hello", text)
+    }
+
+    @Test fun `quick prediction can preserve lowercase typed words in mid sentence`() {
+        enableQuickPrediction()
+        latinIME.prefs().edit { putBoolean(Settings.PREF_PRESERVE_TYPED_CASE, true) }
+        try {
+            setText("It ")
+            chainInput("is")
+            val typed = SuggestedWordInfo("is", "", 0, SuggestedWordInfo.KIND_TYPED, dict, 0, 0)
+            val center = SuggestedWordInfo("Is", "", 0, SuggestedWordInfo.KIND_CORRECTION, dict, 0, 0)
+            inputLogic.setSuggestedWords(SuggestedWords(listOf(typed, center), null, typed, true,
+                false, false, InputStyle.TYPING, 0))
+            assertNotNull(quickSpace(center))
+            assertEquals("It is ", text)
+            checkConnectionConsistency()
+            handleMessages()
+            setText("It ")
+            chainInput("is")
+            pickSuggestion("Is")
+            assertEquals("It Is", text)
+
+            assertTrue(SuggestedWordInfo.changesOnlyLowercaseToUppercase("est", "Est", Locale.FRENCH))
+            assertTrue(SuggestedWordInfo.changesOnlyLowercaseToUppercase("en", "EN", Locale.FRENCH))
+            assertFalse(SuggestedWordInfo.changesOnlyLowercaseToUppercase("par", "Paris", Locale.FRENCH))
+            assertFalse(SuggestedWordInfo.changesOnlyLowercaseToUppercase("Est", "EST", Locale.FRENCH))
+        } finally {
+            latinIME.prefs().edit { remove(Settings.PREF_PRESERVE_TYPED_CASE) }
+        }
+    }
+
     @Test fun `autospace after selecting a suggestion`() {
         pickSuggestion("this")
         input('b')
