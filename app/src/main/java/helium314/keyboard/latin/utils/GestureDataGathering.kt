@@ -21,6 +21,7 @@ import helium314.keyboard.latin.common.StringUtils
 import helium314.keyboard.latin.dictionary.Dictionary
 import helium314.keyboard.latin.dictionary.ReadOnlyBinaryDictionary
 import helium314.keyboard.latin.settings.Settings
+import helium314.keyboard.latin.settings.Defaults
 import helium314.keyboard.latin.suggestions.SuggestedWordInfo
 import helium314.keyboard.latin.suggestions.SuggestedWordInfo.Companion.KIND_SHORTCUT
 import helium314.keyboard.latin.suggestions.SuggestionResults
@@ -172,8 +173,11 @@ fun setUseBackgroundGathering(context: Context, editorInfo: EditorInfo): Boolean
 
 private fun isBackgroundGatheringUsed(context: Context, editorInfo: EditorInfo): Boolean {
     if (!JniUtils.sHaveGestureLib) return false
-    if (!GestureDataGatheringSettings.isBackgroundGatheringEnabled(context.prefs())) return false
-    if (Settings.getValues().mIncognitoModeEnabled) return false
+    val prefs = context.prefs()
+    if (!GestureDataGatheringSettings.isBackgroundGatheringEnabled(prefs)) return false
+    // SettingsValues may still describe the previous editor during onStartInputView.
+    if (prefs.getBoolean(Settings.PREF_ALWAYS_INCOGNITO_MODE, Defaults.PREF_ALWAYS_INCOGNITO_MODE)
+        || Settings.isIncognitoApp(prefs, editorInfo.packageName)) return false
     val inputAttributes = InputAttributes(editorInfo, false, "")
     if (inputAttributes.mInputType and InputType.TYPE_CLASS_TEXT == 0)
         return false // undefined (e.g. terminal apps) type should work, but will likely not allow to track corrections

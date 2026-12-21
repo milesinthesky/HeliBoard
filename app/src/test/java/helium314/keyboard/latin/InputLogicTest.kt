@@ -697,6 +697,8 @@ class InputLogicTest {
             assertEquals("hello, w", text)
 
             setInputType(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI)
+            // setInputType retains the previous field text; start this case with an empty editor.
+            setText("")
             chainInput("exam")
             pickSuggestion("example")
             assertEquals("example", text)
@@ -707,6 +709,42 @@ class InputLogicTest {
         setText("")
         pickSuggestion("hello")
         assertEquals("hello", text)
+    }
+
+    @Test fun `incognito apps do not learn and normal apps still learn when switching back`() {
+        val privateApp = "com.example.private"
+        latinIME.prefs().edit {
+            putStringSet(Settings.PREF_INCOGNITO_APPS, setOf(privateApp))
+            putBoolean(Settings.PREF_KEY_USE_PERSONALIZED_DICTS, true)
+            putBoolean(Settings.PREF_SHOW_SUGGESTIONS, true)
+        }
+        try {
+            ShadowInputMethodService.currentPackageName = "com.example.normal"
+            setInputType(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE)
+            setText("")
+            assertFalse(settingsValues.mIncognitoModeEnabled)
+            chainInput("hello ")
+            assertEquals("hello", lastAddedWord)
+
+            ShadowInputMethodService.currentPackageName = privateApp
+            setText("")
+            lastAddedWord = ""
+            assertTrue(settingsValues.mIncognitoModeEnabled)
+            assertTrue(settingsValues.mUsePersonalizedDicts)
+            chainInput("secret ")
+            pickSuggestion("example")
+            assertEquals("", lastAddedWord)
+
+            ShadowInputMethodService.currentPackageName = "com.example.normal"
+            setText("")
+            lastAddedWord = ""
+            assertFalse(settingsValues.mIncognitoModeEnabled)
+            chainInput("world ")
+            assertEquals("world", lastAddedWord)
+        } finally {
+            ShadowInputMethodService.currentPackageName = null
+            latinIME.prefs().edit { remove(Settings.PREF_INCOGNITO_APPS) }
+        }
     }
 
     @Test fun `quick prediction can preserve lowercase typed words in mid sentence`() {
@@ -1104,6 +1142,7 @@ class InputLogicTest {
         // restarting is false, so this is seen as a new text field
         val ei = EditorInfo()
         ei.inputType = currentInputType
+        ei.packageName = ShadowInputMethodService.currentPackageName
         latinIME.mHandler.onStartInput(ei, false)
         latinIME.mHandler.onStartInputView(ei, false)
         handleMessages() // this is important so the composing span is set correctly

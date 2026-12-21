@@ -284,13 +284,14 @@ class DictionaryFacilitatorImpl : DictionaryFacilitator {
         suggestion: String, wasAutoCapitalized: Boolean, ngramContext: NgramContext,
         timeStampInSeconds: Long, blockPotentiallyOffensive: Boolean
     ) {
+        val sv = Settings.getValues()
+        if (sv.mIncognitoModeEnabled) return
         val words = suggestion.splitOnWhitespace().dropLastWhile { it.isEmpty() }
 
         if (wasAutoCapitalized && !ngramContext.isBeginningOfSentenceContext)
             return // could be word caps text field, too much danger of adding wrong capitalization
 
         // Add word to user dictionary if it is in no other dictionary except user history dictionary (i.e. typed again).
-        val sv = Settings.getValues()
         if (sv.mAddToPersonalDictionary // require the opt-in
             && sv.mAutoCorrectEnabled == sv.mAutoCorrectionEnabledPerUserSettings // don't add if user wants autocorrect but input field does not, see https://github.com/HeliBorg/HeliBoard/issues/427#issuecomment-1905438000
             && dictionaryGroups[0].hasDict(Dictionary.TYPE_USER_HISTORY) // require personalized suggestions

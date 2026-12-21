@@ -1335,6 +1335,8 @@ New dictionary:
     <string name="bold_typed_word_summary">Show the valid word you typed in bold. This does not change correction highlighting.</string>
     <string name="immediate_suggestion_space">Insert space immediately after a suggestion</string>
     <string name="immediate_suggestion_space_summary">Insert a real trailing space when a word is selected. Only in ordinary text fields and languages that use spaces.</string>
+    <string name="incognito_apps">Incognito apps</string>
+    <string name="incognito_apps_summary">Automatically prevent learning and adding words to your personal dictionary in selected apps. Suggestions remain available.</string>
     <string name="preserve_typed_case">Keep lowercase words in mid-sentence</string>
     <string name="preserve_typed_case_summary">Do not automatically replace a typed lowercase word with its capitalized variant in French or English. Explicitly selected suggestions and sentence capitalization are unchanged.</string>
 </resources>

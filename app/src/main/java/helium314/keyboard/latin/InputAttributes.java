@@ -17,6 +17,7 @@ import helium314.keyboard.latin.utils.InputTypeUtils;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Objects;
 
 import static helium314.keyboard.latin.common.Constants.ImeOption.NO_FLOATING_GESTURE_PREVIEW;
 import static helium314.keyboard.latin.common.Constants.ImeOption.NO_MICROPHONE;
@@ -142,8 +143,10 @@ public final class InputAttributes {
     }
 
     public boolean isSameInputType(final EditorInfo editorInfo) {
-        return editorInfo.inputType == mInputType && mEditorInfo != null
-                && (mEditorInfo.imeOptions & EditorInfo.IME_FLAG_FORCE_ASCII) == (editorInfo.imeOptions & EditorInfo.IME_FLAG_FORCE_ASCII);
+        final int relevantImeOptions = EditorInfo.IME_FLAG_FORCE_ASCII | EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING;
+        return editorInfo != null && editorInfo.inputType == mInputType && mEditorInfo != null
+                && Objects.equals(mTargetApplicationPackageName, editorInfo.packageName)
+                && (mEditorInfo.imeOptions & relevantImeOptions) == (editorInfo.imeOptions & relevantImeOptions);
     }
 
     private boolean hasNoMicrophoneKeyOption() {

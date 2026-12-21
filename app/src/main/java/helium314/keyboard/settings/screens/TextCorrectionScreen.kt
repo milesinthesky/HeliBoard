@@ -36,6 +36,8 @@ import helium314.keyboard.settings.SettingsDestination
 import helium314.keyboard.settings.SettingsWithoutKey
 import helium314.keyboard.latin.utils.Theme
 import helium314.keyboard.settings.dialogs.ConfirmationDialog
+import helium314.keyboard.settings.dialogs.MultiListPickerDialog
+import helium314.keyboard.latin.utils.AppsUtils
 import helium314.keyboard.settings.initPreview
 import helium314.keyboard.settings.preferences.Preference
 import helium314.keyboard.settings.preferences.SwitchPreference
@@ -92,6 +94,7 @@ fun TextCorrectionScreen(
         if (suggestionsEnabled || autocorrectEnabled) Settings.PREF_SUGGEST_EMOJIS else null,
         if (suggestionsEnabled || autocorrectEnabled) Settings.PREF_INLINE_EMOJI_SEARCH else null,
         Settings.PREF_KEY_USE_PERSONALIZED_DICTS,
+        Settings.PREF_INCOGNITO_APPS,
         if (!prefs.getBoolean(Settings.PREF_QUICK_PREDICTION_INSERT, Defaults.PREF_QUICK_PREDICTION_INSERT))
             Settings.PREF_BIGRAM_PREDICTIONS else null,
         Settings.PREF_SUGGEST_PUNCTUATION,
@@ -247,6 +250,37 @@ fun createCorrectionSettings(context: Context) = listOf(
             )
         }
 
+    },
+    Setting(context, Settings.PREF_INCOGNITO_APPS,
+        R.string.incognito_apps, R.string.incognito_apps_summary
+    ) { setting ->
+        val prefs = LocalContext.current.prefs()
+        val packageManager = LocalContext.current.packageManager
+        var showDialog by rememberSaveable { mutableStateOf(false) }
+        Preference(
+            name = setting.title,
+            description = stringResource(R.string.incognito_apps_summary),
+            onClick = { showDialog = true },
+        ) { NextScreenIcon() }
+        if (showDialog) {
+            val selected = remember { prefs.getStringSet(setting.key, emptySet()).orEmpty().toList() }
+            val names = remember {
+                AppsUtils.getPackagesWithNameAndIcon(packageManager).associate { it.first to it.second }
+            }
+            // Keep previously selected packages even if the app is currently uninstalled or hidden.
+            val packages = remember { (names.keys + selected).distinct().sortedBy { names[it] ?: it } }
+            MultiListPickerDialog(
+                onDismissRequest = { showDialog = false },
+                items = packages,
+                initialSelection = selected,
+                onConfirmed = {
+                    prefs.edit { putStringSet(setting.key, it.toSet()) }
+                    showDialog = false
+                },
+                title = { Text(setting.title) },
+                getItemName = { pkg -> names[pkg]?.let { "$it ($pkg)" } ?: pkg },
+            )
+        }
     },
     Setting(context, Settings.PREF_BIGRAM_PREDICTIONS,
         R.string.bigram_prediction, R.string.bigram_prediction_summary
