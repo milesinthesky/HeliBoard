@@ -7,6 +7,7 @@ import android.os.Build
 import helium314.keyboard.keyboard.emoji.SupportedEmojis
 import helium314.keyboard.latin.define.DebugFlags
 import helium314.keyboard.latin.dictionary.ExpandableDictionaryUtils
+import helium314.keyboard.latin.japanese.JapaneseKanaKanjiConverter
 import helium314.keyboard.latin.settings.Defaults
 import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.utils.FoldableUtils
@@ -29,6 +30,7 @@ class App : Application() {
         DebugFlags.init(this) // needed by several other inits, so do it first
         // Subtype defaults consult Settings.isTablet(): initialize its context first.
         Settings.init(ctx)
+        JapaneseKanaKanjiConverter.init(ctx)
 
         // Robolectric recreates the application between tests. Run initialization
         // directly, without coroutine dispatch or a worker surviving the sandbox.

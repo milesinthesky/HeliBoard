@@ -737,6 +737,14 @@ public final class InputLogic {
             mConnection.commitText(textToCommit, 1);
             inputTransaction.setDidAffectContents();
         }
+        if (!mWordComposer.isComposingWord() && event.getKeyCode() == KeyCode.DELETE
+                && ("kana".equals(mWordComposer.getCombiningSpec()) || "kana_flick".equals(mWordComposer.getCombiningSpec()))) {
+            // The final kana was removed by the Japanese combiner; clear the editor's composing text too.
+            setComposingTextInternal("", 1);
+            mConnection.finishComposingText();
+            inputTransaction.setDidAffectContents();
+            inputTransaction.setRequiresUpdateSuggestions();
+        }
         if (mWordComposer.isComposingWord()) {
             // Khipro auto-space after suggestion: when user picks a suggestion and starts composing the next word,
             // insert space automatically, but skip it if the next character is punctuation (. , ; : ! ?) or word connector.

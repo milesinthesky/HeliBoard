@@ -10,6 +10,7 @@ import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.settings.SettingsSubtype.Companion.toSettingsSubtype
 import helium314.keyboard.latin.utils.LayoutType
 import helium314.keyboard.latin.utils.POPUP_KEYS_LAYOUT
+import helium314.keyboard.latin.utils.SubtypeLocaleUtils
 import helium314.keyboard.latin.utils.SubtypeSettings
 import helium314.keyboard.latin.utils.SubtypeUtilsAdditional
 import helium314.keyboard.latin.utils.prefs
@@ -67,5 +68,21 @@ class SubtypeTest {
         SubtypeUtilsAdditional.changeAdditionalSubtype(to, toNew, latinIME)
         assertEquals(emptyList(), SubtypeSettings.getAdditionalSubtypes().map { it.toSettingsSubtype() })
         assertEquals(from.toSettingsSubtype(), SubtypeSettings.getEnabledSubtypes(false).single().toSettingsSubtype())
+    }
+    @Test fun japaneseSubtypesCanBeEnabledIndependently() {
+        val locale = "ja".constructLocale()
+        val japanese = SubtypeSettings.getResourceSubtypesForLocale(locale)
+        val romaji = japanese.single { SubtypeLocaleUtils.getCombiningRulesExtraValue(it) == "kana" }
+        val flick = japanese.single { SubtypeLocaleUtils.getCombiningRulesExtraValue(it) == "kana_flick" }
+        val prefs = latinIME.prefs()
+        fun enabledJapanese() = SubtypeSettings.getEnabledSubtypes(false).filter { it in japanese }.toSet()
+        SubtypeSettings.addEnabledSubtype(prefs, romaji)
+        assertEquals(setOf(romaji), enabledJapanese())
+        SubtypeSettings.addEnabledSubtype(prefs, flick)
+        assertEquals(setOf(romaji, flick), enabledJapanese())
+        SubtypeSettings.removeEnabledSubtype(latinIME, romaji)
+        assertEquals(setOf(flick), enabledJapanese())
+        SubtypeSettings.removeEnabledSubtype(latinIME, flick)
+        assertTrue(enabledJapanese().isEmpty())
     }
 }

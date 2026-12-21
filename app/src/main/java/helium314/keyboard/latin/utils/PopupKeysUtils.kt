@@ -24,6 +24,12 @@ const val POPUP_KEYS_ORDER_DEFAULT = POPUP_KEYS_LANGUAGE_PRIORITY + Separators.K
 private val allPopupKeyTypes = listOf(POPUP_KEYS_NUMBER, POPUP_KEYS_LAYOUT, POPUP_KEYS_SYMBOLS, POPUP_KEYS_LANGUAGE, POPUP_KEYS_LANGUAGE_PRIORITY)
 
 fun createPopupKeysArray(popupSet: PopupSet<*>?, params: KeyboardParams, label: String): Array<String>? {
+    // Flick directions are part of the layout, not optional long-press hints.
+    if (params.mId.element.isAlphabet && params.mId.subtype.mainLayoutName == "japanese_flick") {
+        val directions = popupSet?.getPopupKeyLabels(params)
+        if (directions?.size == 4) return (listOf("${Key.POPUP_KEYS_FIXED_COLUMN_ORDER}4") + directions)
+            .map { transformLabel(it, params) }.toTypedArray()
+    }
     // often PopupKeys are empty, so we want to avoid unnecessarily creating sets
     val popupKeysDelegate = lazy { mutableSetOf<String>() }
     val popupKeys by popupKeysDelegate

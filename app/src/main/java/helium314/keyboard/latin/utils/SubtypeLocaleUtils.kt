@@ -180,7 +180,10 @@ object SubtypeLocaleUtils {
     }
 
     @JvmStatic
-    fun getCombiningRulesExtraValue(subtype: InputMethodSubtype): String? = subtype.getExtraValueOf(ExtraValue.COMBINING_RULES)
+    fun getCombiningRulesExtraValue(subtype: InputMethodSubtype): String? =
+        if (subtype.locale().language == "ja") {
+            if (subtype.mainLayoutNameOrQwerty() == "japanese_flick") "kana_flick" else "kana"
+        } else subtype.getExtraValueOf(ExtraValue.COMBINING_RULES)
 
     // Special language code to represent "no language".
     const val NO_LANGUAGE = "zz"

@@ -35,6 +35,7 @@ class CombinerChain(initialText: String, combiningSpec: String) {
     // The feedback on the composing state, as described above
     private val mStateFeedback = SpannableStringBuilder()
     private val mCombiners = ArrayList<Combiner>()
+    private val isJapanese = combiningSpec == "kana" || combiningSpec == "kana_flick"
 
     init {
         // The dead key combiner is always active, and always first
@@ -43,6 +44,10 @@ class CombinerChain(initialText: String, combiningSpec: String) {
             mCombiners.add(HangulCombiner())
         else if (combiningSpec == "bn_khipro")
             mCombiners.add(BnKhiproCombiner())
+        else if (combiningSpec == "kana")
+            mCombiners.add(KanaCombiner())
+        else if (combiningSpec == "kana_flick")
+            mCombiners.add(FlickDakutenCombiner())
     }
 
     fun reset() {
@@ -90,7 +95,8 @@ class CombinerChain(initialText: String, combiningSpec: String) {
      */
     fun applyProcessedEvent(event: Event?) {
         if (null != event) { // TODO: figure out the generic way of doing this
-            if (KeyCode.DELETE == event.keyCode) {
+            // Japanese combiners have already handled consumed deletes. Preserve other combiners' existing behavior.
+            if (KeyCode.DELETE == event.keyCode && (!isJapanese || !event.isConsumed)) {
                 val length = mCombinedText.length
                 if (length > 0) {
                     val lastCodePoint = mCombinedText.codePointBefore(length)

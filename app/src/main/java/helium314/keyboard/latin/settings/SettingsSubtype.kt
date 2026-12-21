@@ -61,7 +61,10 @@ data class SettingsSubtype(val locale: Locale, val extraValues: String) {
     fun withLayout(type: LayoutType, name: String): SettingsSubtype {
         val map = LayoutType.getLayoutMap(getExtraValueOf(KEYBOARD_LAYOUT_SET) ?: "")
         map[type] = name
-        return with(KEYBOARD_LAYOUT_SET, map.toExtraValue())
+        val updated = with(KEYBOARD_LAYOUT_SET, map.toExtraValue())
+        return if (locale.language == "ja" && type == LayoutType.MAIN)
+            updated.with(ExtraValue.COMBINING_RULES, if (name == "japanese_flick") "kana_flick" else "kana")
+        else updated
     }
 
     fun withoutLayout(type: LayoutType): SettingsSubtype {
